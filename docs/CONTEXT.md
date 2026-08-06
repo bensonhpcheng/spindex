@@ -1,0 +1,139 @@
+# Spindex — CONTEXT
+
+Architectural decision records and their rationale.
+
+**Revision:** 2026-08-05. ADRs 001, 002, 007, 016, 018, 019, 020, 021, 022, 023, 024, 025 amended or superseded following an external API audit. ADRs 026–033 added.
+
+## Project Vocabulary
+- **Collection**: Records the user physically owns
+- **Wishlist**: Records the user wants to acquire
+- **Recommendations**: Album suggestions — **deferred to v2**, see ADR-026/027
+
+## Stated Requirements (from kickoff)
+1. Log/manage a vinyl collection ✅ v1
+2. Link Spotify liked songs (own profile or anyone's) ❌ **not achievable at zero cost — see ADR-026**
+3. Recommend albums worth acquiring ⏸ deferred to v2, redesigned — see ADR-027
+4. Wishlist tracking ✅ v1
+
+---
+
+## Superseded decisions
+
+- **~~ADR-001 (Spotify integration)~~** — Superseded by ADR-026. Called for OAuth liked songs plus public playlist ingestion. Both paths are now closed.
+- **~~ADR-002 (Spotify as pluggable taste source)~~** — Superseded by ADR-026. The reasoning was sound and the risk it hedged against (Development Mode's 25-user cap) was correctly identified. The hedge simply failed: the uncapped fallback path was itself removed.
+- **~~ADR-007 (Recommendation engine: gap-filling)~~** — Superseded by ADR-027.
+- **~~ADR-020 (Song → album clustering threshold)~~** — Superseded by ADR-027. Retained as design reference: the clustering logic was correct, it has no input.
+- **~~ADR-021 (First-run: 3 records, then Spotify)~~** — Amended by ADR-026. The 3-records-first prompt survives; the Spotify offer that followed it does not.
+- **~~ADR-022 (Threshold as percentage of tracklist)~~** — Superseded by ADR-027. Sound reasoning, no data source.
+- **~~ADR-023 (Suggested tray, never auto-add)~~** — Deferred with ADR-027. The principle — suggestions never silently enter the wishlist — carries forward to the v2 recommender unchanged.
+
+---
+
+## Active decisions
+
+- **ADR-003 (Core purpose):** Primary job is tracking *physical* albums owned — vinyl first, but format-aware. With recommendations deferred, this is now the app's whole identity rather than its centre of gravity.
+- **ADR-004 (Name & format scope):** Project name **Spindex**. Vinyl-first for v1, but `format` enum in schema from day one (vinyl | cd | cassette) so adding formats is a UI change, not a migration.
+- **ADR-005 (Data entry):** v1 = Discogs search (primary) + manual entry (fallback). Deferred to v2: barcode scan, Discogs bulk collection import.
+- **ADR-006 (Pressing granularity):** Album-level in v1 (artist + title + year + cover art). Pressing detail (label, catalog #, matrix, variant) deferred. Schema reserves nullable `discogs_release_id` + pressing fields so v2 can enrich without re-entry.
+- **ADR-008 (Buy path):** Wishlist items surface the Discogs lowest asking price + outbound link. No price *alerting* in v1.
+- **ADR-009 (Stack):** Firebase — Firestore for data, Firebase Auth for accounts. Frontend deployed as a PWA on GitHub Pages.
+- **ADR-010 (Rec computation timing):** *Moot in v1* — no recommendations, no scheduled job. The principle (never compute synchronously against a rate-limited API on page render) carries forward to v2.
+- **ADR-011 (Wishlist model):** Wishlist is its **own top-level collection**, not a boolean flag on owned records. Wishlist items carry fields owned records don't (target price, priority, "found at" notes) and vice versa (condition, purchase price, purchase date). **Promote-to-owned is a first-class action** — copies shared fields, prompts for owned-only fields, deletes from wishlist, retains a `promoted_from_wishlist_at` timestamp.
+- **ADR-012 (Compute layer):** **Cloudflare Workers + Firestore on Spark.** Workers hold the Discogs proxy and all secrets. Free tier, no card. Known cost: writing to Firestore from a Worker requires signing a service-account JWT via Web Crypto (~30 lines, RS256). *Amended:* the Cron Trigger half of this decision is unused in v1 — see ADR-030.
+- **ADR-013 (Ownership attribution):** Records carry an `owner_member_id` pointing at a `members` subcollection under the account. v1 members are **labels, not logins** — no auth per member. Upgrade path: attach `auth_uid` to an existing member doc rather than migrating free-text strings. Account = shared household container.
+- **ADR-014 (Rec scoping):** *Deferred with ADR-027.* When the v2 recommender lands, suggestions remain per-member and do not filter out albums owned by other members — a non-blocking "already in this account (Sarah)" badge informs without deciding.
+- **ADR-015 (Condition):** Single overall condition field using the **Goldmine scale** (M / NM / VG+ / VG / G+ / G / P), with an inline **grading legend** in the UI explaining each grade. Schema keeps `condition_media` and `condition_sleeve` as nullable fields so v2 can split without migration; v1 writes the single value to `condition_media`.
+- **ADR-016 (Valuation) — AMENDED:** Track `price_paid` + `purchase_date` per record. Collection value = sum of cached Discogs `lowest_price`. *Amended:* refreshed **on demand with a 6h TTL**, not on a nightly cron — see ADR-029. Display both cost basis and current estimated value. Not financial advice.
+- **ADR-017 (Offline) — AMENDED:** Offline browse + duplicate check is a **core v1 requirement**, not polish. Driving scenario: standing in a record store with poor signal, checking whether a record is already owned. *Amended implementation:* the `enableIndexedDbPersistence` API named in the original decision is deprecated; use `initializeFirestore` with `persistentLocalCache` and `persistentMultipleTabManager` — see ADR-032.
+- **ADR-018 (Valuation source) — AMENDED:** Real sold-price data is **unavailable at zero cost**. eBay Finding API decommissioned Feb 2025; Marketplace Insights is Limited Release and not accepting new applicants; Discogs `price_suggestions` requires a Seller account. *Amended:* the original decision called for a "lowest–median active listing range." **That range does not exist** — see ADR-028. Implemented behind a `PriceSource` interface so a better source can slot in later.
+- **ADR-019 (Discogs token strategy) — CORRECTED:** The original decision stated the 60 req/min limit is *per token*. **It is per source IP.** See ADR-030 for the corrected strategy and its consequences.
+- **ADR-024 (Images) — AMENDED:** Cover art referenced by **Discogs-hosted URL only**. No file storage in v1 — Firebase Cloud Storage requires Blaze on new projects. User-uploaded photos **deferred**, to revisit after v1 (likely Cloudflare R2 free tier). Schema reserves a nullable `user_photo_urls` array. *Amended:* image URLs must be obtained from an authenticated API response, though the image itself resolves without auth. Discogs has changed image URL formats before and broken dependent apps — treat `cover_url` as refetchable and always ship a placeholder fallback.
+- **ADR-025 (Zero-cost operating envelope) — AMENDED:** Every component must sit on a free tier with no card on file.
+  - Firestore (Spark): 50k reads / 20k writes / day, 1GB
+  - Firebase Auth: **email + Google sign-in only** — phone auth bills
+  - Cloudflare Workers: 100k req/day **and 1,000 req/min**; per invocation **50 subrequests, 10ms CPU, 128MB memory, 6 simultaneous outgoing connections**
+  - Cron Triggers: 5 per account — unused in v1
+  - GitHub Pages at `username.github.io/spindex` — no custom domain
+  - Discogs API: free, but see ADR-031
+- **CONSTRAINT (rejected Blaze):** Firebase Spark **cannot make outbound network calls from Cloud Functions** and **cannot run scheduled functions**. Outbound calls are a hard requirement. → Requires a free external compute layer. See ADR-012. Discogs secrets must NOT ship in frontend JS — a server-side proxy is mandatory.
+
+---
+
+## New decisions (2026-08-05 audit)
+
+- **ADR-026 (Spotify removed from scope):** All Spotify integration is **removed from v1**, and no streaming service replaces it. Spotify's February 2026 Developer Mode restructure closed every path the design depended on:
+  1. Playlist contents are returned only for playlists the authenticated user **owns or collaborates on**. For any other playlist, only metadata is returned. ADR-002's primary, uncapped, no-OAuth path cannot obtain tracks.
+  2. Development Mode requires the app owner to hold an **active Spotify Premium subscription**; the app stops working if it lapses. This is a recurring card-on-file cost — a direct violation of the governing constraint.
+  3. The per-app user cap fell from 25 to **5**. Extended Quota now requires a registered business with 250k+ monthly active users.
+
+  Also removed in the same migration: `GET /users/{id}/playlists`, batch fetch endpoints, and search `limit` cut from 50 to 10.
+
+  *Rationale for removing rather than working around:* every workaround costs money or requires a business entity. The zero-cost constraint is non-negotiable by prior decision, so this is not a close call.
+
+  *Consequence:* the `TasteSource` seam from SPEC v1.0 §2 is **deleted, not left dormant.** An interface with no viable implementation is a placeholder, not a seam, and should not enter the codebase.
+
+- **ADR-027 (Recommendations deferred and redesigned):** Recommendations move to **v2** and change their input entirely. Rather than deriving taste from a streaming service, the v2 recommender will **derive it from the collection itself** — clustering on artists, labels, genres, and styles already present, using Discogs metadata the app already fetches.
+
+  *Options considered:*
+  - **A. Cut recommendations from v1** — chosen for v1.
+  - **B. Replace the taste source** (Last.fm's free API, or ListenBrainz) — declined. Adds a new external integration to replace one that just proved fragile, and re-introduces a user-linking step that ADR-021 showed is friction before the core mental model lands.
+  - **C. Collection-derived** — chosen for v2. Weaker signal than real listening data, but zero new dependencies, no linking step, and it works from the first record added.
+
+  *Schema consequence:* `genres` and `styles` are added as reserved nullable fields on `records` so v2 can cluster without re-fetching every release.
+
+  *Carried forward unchanged from the withdrawn design:* suggestions never auto-populate the wishlist (ADR-023), dismissals persist, and per-member scoping shows a non-blocking ownership badge rather than filtering (ADR-014).
+
+- **ADR-028 (Price display is not a range):** v1 displays Discogs **`lowest_price` + `num_for_sale`** as a single figure — *"From $12.50 · 8 for sale"* — not a low–median range.
+
+  *Rationale:* the public API exposes only these two aggregates. `/marketplace/search?release_id=` returned a listing distribution but was restricted to Discogs' own app developers years ago and is closed to third parties. `price_suggestions` returns proper per-condition values but requires seller settings on the authenticating account **and** is classified as Restricted Data that may not be transferred to third parties — serving it to app users would be exactly that. Rejected on both counts.
+
+  *Honesty requirement:* `lowest_price` is reported inaccurate on some releases and excludes shipping, which on vinyl is frequently a third of the real cost. The caveat — *asking price, excludes shipping, not a sale price* — renders wherever a value appears, never in a tooltip. This extends the valuation-honesty principle already established in ADR-018.
+
+- **ADR-029 (Discogs caching policy is contractual):** The Discogs API Terms forbid displaying Content more than **six hours** older than what is on Discogs' own site, and forbid caching longer than necessary to serve users. Cache policy therefore splits by data class:
+  - **CC0 data** (titles, tracklists, formats, credits, artists, labels, barcodes): long-lived cache. Permitted because CC0 grants unrestricted downstream use of this specific data. This is a deliberate, documented reading — not an oversight.
+  - **Restricted data** (`lowest_price`, `num_for_sale`, anything marketplace): **6h TTL maximum**, fetched on demand.
+
+  *Consequence:* this **kills batch price refresh.** A nightly cron leaves prices up to 24h stale at display time, which the 6h rule forbids. The scheduled-job half of ADR-012 is therefore unused in v1.
+
+- **ADR-030 (Discogs rate limiting — corrected):** The limit is **60 req/min per source IP** (25 unauthenticated), tracked as a moving average over a 60-second window. ADR-019's "per token" framing was wrong.
+
+  *Consequence:* Cloudflare Workers egress from a shared, rotating IP pool. The effective ceiling is neither predictable nor exclusively ours, and 429s may arrive that we did not cause. Design treats 429 as a normal operating condition, not an exception.
+
+  *Auth choice:* **consumer key + secret**, which grants read-only access to public data and avoids tying app traffic to a personal Discogs account. Note that key+secret does not authenticate as a *user*, which is why user-scoped endpoints reject it — intended here. A unique `User-Agent` is mandatory on every request.
+
+- **ADR-031 (Discogs pricing risk):** The Discogs API is free with no paid tier, but the Terms explicitly **reserve the right to charge for access in future.** This is an unhedged risk to the governing constraint and is outside our control.
+
+  *Fallback identified, not solved:* the monthly CC0 data dumps at `data.discogs.com` would remove the API dependency for metadata entirely. At multi-GB they do not fit Firestore's 1GB Spark limit, so adopting them would require rearchitecting storage. Logged so the option is not rediscovered under pressure.
+
+- **ADR-032 (Offline persistence API):** Use `initializeFirestore(app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})})`. The `enableIndexedDbPersistence` call named in ADR-017 is deprecated.
+
+  *Upside:* the multi-tab failure that ADR-017 required graceful handling for is resolved natively. That handling is no longer needed.
+
+  *Risk accepted:* `persistentLocalCache` has been reported to read from cache substantially slower than the deprecated API. Since offline browse is P0 and the target is 500 records, this must be benchmarked against the real IndexedDB cache early rather than assumed.
+
+  *Scope limit:* Firestore web persistence supports **Chrome, Safari, and Firefox only.** Unsupported browsers get an explicit warning rather than silent degradation.
+
+  *Declined:* Firebase advises prompting users to confirm they are on a trusted device before enabling persistence, since the cache is not cleared between sessions. Declined for v1 — a record collection is not sensitive enough to justify the friction on a P0 path. Revisit if the data model ever carries purchase or identity information beyond price paid.
+
+- **ADR-033 (Attribution is a build requirement):** The Discogs API Terms mandate two notices, and missing them is grounds for access revocation:
+  1. A prominent trademark/non-affiliation notice.
+  2. *"Data provided by Discogs"* directly adjacent to **every** surface rendering API data, hyperlinked to the source discogs.com page, **without `nofollow`.**
+
+  Requirement 2 constrains UI layout across search results, record detail, wishlist, and valuation views. It is tracked as its own ticket (T-15) rather than a checkbox, because retrofitting attribution into a finished layout is materially harder than designing for it.
+
+- **ADR-034 (T-01 split):** The original T-01 bundled six unrelated concerns — scaffold, PWA manifest, service worker, CI/CD, test harness, env config — while blocking all thirteen remaining tickets. Split into **T-01A** (scaffold + tests, ends with a working local app) and **T-01B** (PWA + Pages deploy), so that a stall in deploy plumbing cannot block T-02 onward.
+
+---
+
+## Status
+**Spec v2.0 approved for build.** Milestone 1 (T-01A, T-01B, T-02 → T-05) is unaffected by every finding in this audit — a direct vindication of the shippable-milestones-first principle. The deferred work is the work that broke.
+
+## Open Questions (deferred, not blocking)
+- Collection browse/sort/search UX at 500+ records, given the ADR-032 read-performance risk
+- Whether the ADR-027 collection-derived recommender produces a signal worth shipping
+- User-uploaded photos via Cloudflare R2 (ADR-024)
+
+## Key learnings
+- **Zero-cost as a design filter held under pressure.** It correctly rejected Firebase Blaze, and it correctly rejected Spotify Premium when the same trade-off returned in disguise as a feature dependency.
+- **Verify third-party API assumptions before writing acceptance criteria.** Four tickets and seven ADRs were built on Spotify behaviour that had already changed, and on a Discogs price range that never existed. The specs were internally consistent and externally wrong.
+- **Seams earn their keep.** `PriceSource` absorbed a complete change in available data without touching call sites. `TasteSource` did not, because an interface is only a seam if something can implement it.
