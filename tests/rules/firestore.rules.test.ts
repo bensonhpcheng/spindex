@@ -1,0 +1,189 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs'
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing'
+import type { RulesTestEnvironment } from '@firebase/rules-unit-testing'
+import { doc, getDoc, setDoc, deleteDoc, collection, getDocs } from 'firebase/firestore'
+
+const ALICE = 'alice-uid'
+const BOB = 'bob-uid'
+
+let testEnv: RulesTestEnvironment
+
+beforeAll(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: 'spindex-rules-test',
+    firestore: {
+      rules: readFileSync('firestore.rules', 'utf8'),
+      host: '127.0.0.1',
+      port: 8080,
+    },
+  })
+})
+
+afterAll(async () => {
+  await testEnv?.cleanup()
+})
+
+beforeEach(async () => {
+  await testEnv.clearFirestore()
+  // Seed both accounts with rules disabled so tests start from a known state.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore()
+    for (const uid of [ALICE, BOB]) {
+      await setDoc(doc(db, 'accounts', uid), {
+        name: `${uid} collection`,
+        ownerAuthUid: uid,
+        createdAt: new Date(),
+      })
+      await setDoc(doc(db, 'accounts', uid, 'members', 'member-1'), {
+        name: 'First member',
+        color: '#e2574c',
+        authUid: null,
+        createdAt: new Date(),
+      })
+      await setDoc(doc(db, 'accounts', uid, 'records', 'record-1'), {
+        artist: 'Test Artist',
+        title: 'Test Title',
+        ownerMemberId: 'member-1',
+      })
+    }
+  })
+})
+
+const aliceDb = () => testEnv.authenticatedContext(ALICE).firestore()
+const bobDb = () => testEnv.authenticatedContext(BOB).firestore()
+const anonDb = () => testEnv.unauthenticatedContext().firestore()
+
+describe('own account access', () => {
+  it('reads its own account document', async () => {
+    await assertSucceeds(getDoc(doc(aliceDb(), 'accounts', ALICE)))
+  })
+
+  it('reads and writes its own members', async () => {
+    const db = aliceDb()
+    await assertSucceeds(getDocs(collection(db, 'accounts', ALICE, 'members')))
+    await assertSucceeds(
+      setDoc(doc(db, 'accounts', ALICE, 'members', 'member-2'), {
+        name: 'Sarah',
+        color: '#3d8fd1',
+        authUid: null,
+        createdAt: new Date(),
+      }),
+    )
+    await assertSucceeds(deleteDoc(doc(db, 'accounts', ALICE, 'members', 'member-2')))
+  })
+
+  it('reads and writes its own records and wishlist', async () => {
+    const db = aliceDb()
+    await assertSucceeds(getDocs(collection(db, 'accounts', ALICE, 'records')))
+    await assertSucceeds(
+      setDoc(doc(db, 'accounts', ALICE, 'wishlist', 'w1'), { artist: 'A', title: 'B' }),
+    )
+  })
+
+  it('creates its own account when ownerAuthUid matches', async () => {
+    await testEnv.clearFirestore()
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), 'accounts', ALICE), {
+        name: 'Mine',
+        ownerAuthUid: ALICE,
+        createdAt: new Date(),
+      }),
+    )
+  })
+})
+
+describe('cross-account isolation', () => {
+  it('cannot read another account document', async () => {
+    await assertFails(getDoc(doc(bobDb(), 'accounts', ALICE)))
+  })
+
+  it('cannot read another account members', async () => {
+    await assertFails(getDocs(collection(bobDb(), 'accounts', ALICE, 'members')))
+  })
+
+  it('cannot write into another account members', async () => {
+    await assertFails(
+      setDoc(doc(bobDb(), 'accounts', ALICE, 'members', 'intruder'), {
+        name: 'Intruder',
+        color: '#000000',
+        authUid: null,
+        createdAt: new Date(),
+      }),
+    )
+  })
+
+  it('cannot read or delete another account records', async () => {
+    await assertFails(getDocs(collection(bobDb(), 'accounts', ALICE, 'records')))
+    await assertFails(deleteDoc(doc(bobDb(), 'accounts', ALICE, 'records', 'record-1')))
+  })
+
+  it('cannot read another account wishlist', async () => {
+    await assertFails(getDocs(collection(bobDb(), 'accounts', ALICE, 'wishlist')))
+  })
+})
+
+describe('account document integrity', () => {
+  it('cannot create an account whose ownerAuthUid is someone else', async () => {
+    await testEnv.clearFirestore()
+    await assertFails(
+      setDoc(doc(aliceDb(), 'accounts', ALICE), {
+        name: 'Spoofed',
+        ownerAuthUid: BOB,
+        createdAt: new Date(),
+      }),
+    )
+  })
+
+  it('cannot reassign ownerAuthUid by update', async () => {
+    await assertFails(
+      setDoc(doc(aliceDb(), 'accounts', ALICE), {
+        name: 'Handed over',
+        ownerAuthUid: BOB,
+        createdAt: new Date(),
+      }),
+    )
+  })
+
+  it('cannot delete an account document', async () => {
+    await assertFails(deleteDoc(doc(aliceDb(), 'accounts', ALICE)))
+  })
+})
+
+describe('unauthenticated access', () => {
+  it('cannot read any account', async () => {
+    await assertFails(getDoc(doc(anonDb(), 'accounts', ALICE)))
+  })
+
+  it('cannot read the shared cache', async () => {
+    await assertFails(getDoc(doc(anonDb(), 'cache', 'releases')))
+  })
+})
+
+describe('shared release cache', () => {
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'cache', 'releases'), { seeded: true })
+    })
+  })
+
+  it('is readable by any signed-in user', async () => {
+    await assertSucceeds(getDoc(doc(bobDb(), 'cache', 'releases')))
+  })
+
+  it('is not writable by clients — only the Worker writes it', async () => {
+    await assertFails(setDoc(doc(aliceDb(), 'cache', 'releases'), { tampered: true }))
+  })
+})
+
+describe('deny-by-default', () => {
+  it('rejects collections that are not explicitly matched', async () => {
+    await assertFails(getDoc(doc(aliceDb(), 'suggestions', 'anything')))
+    await assertFails(setDoc(doc(aliceDb(), 'tasteProfiles', ALICE), { x: 1 }))
+  })
+})

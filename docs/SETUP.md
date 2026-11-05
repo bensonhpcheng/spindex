@@ -99,19 +99,25 @@ firebase projects:list  # confirm it appears
 
 There is no CLI for this. In the [Firebase console](https://console.firebase.google.com):
 
+> **Console navigation changed in 2026.** The old **Build** menu no longer exists. Authentication now sits under **Security**, and Firestore under **Databases & Storage**. Both also appear directly under **Project shortcuts** at the top of the left sidebar — that is the fastest route.
+
 1. Select your project
-2. **Build → Authentication → Get started**
+2. Sidebar → **Authentication** (shortcut), or **Security → Authentication** → **Get started**
 3. **Sign-in method** tab
-4. Click **Email/Password** → toggle **Enable** (leave "Email link" off) → **Save**
+4. Click **Email/Password** → toggle **Enable** (leave "Email link (passwordless sign-in)" off) → **Save**
 5. Click **Add new provider → Google** → toggle **Enable** → set a support email → **Save**
+
+Direct link: `https://console.firebase.google.com/project/<PROJECT_ID>/authentication/providers`
 
 > **Do not enable Phone.** Phone auth bills per verification. This is the single most expensive mistake available in this console.
 
 ### 2.3 Create the Firestore database — console only
 
-1. **Build → Firestore Database → Create database**
+1. Sidebar → **Firestore** (shortcut), or **Databases & Storage → Firestore** → **Create database**
 2. Choose **Production mode** (rules come from T-02; locked-down is the safe default)
 3. Pick a location close to you — `nam5 (us-central)` for the US East Coast. **This is permanent.**
+
+Direct link: `https://console.firebase.google.com/project/<PROJECT_ID>/firestore`
 
 ### 2.4 Register the web app and capture config
 
@@ -123,33 +129,60 @@ There is no CLI for this. In the [Firebase console](https://console.firebase.goo
 ```bash
 # .env  (gitignored — never commit this)
 VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_AUTH_DOMAIN=spindex-app.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=spindex-app
-VITE_FIREBASE_STORAGE_BUCKET=spindex-app.appspot.com
+VITE_FIREBASE_AUTH_DOMAIN=spindex-5bc14.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=spindex-5bc14
+VITE_FIREBASE_STORAGE_BUCKET=spindex-5bc14.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=...
 VITE_FIREBASE_APP_ID=...
 ```
 
 These are **not secrets** — Firebase web config is designed to be public, and security comes from Firestore rules. They live in `.env` for convenience, not confidentiality.
 
+> The provisioned project ID is **`spindex-5bc14`** (Firebase appended a suffix). Use it wherever this guide says `spindex-app`.
+
+> The console snippet may also include `measurementId` and a `getAnalytics(app)` line. Ignore both — Analytics is not used, and T-02 initializes Firebase from env vars only.
+
 ### 2.5 Authorize the Pages domain
 
-**Authentication → Settings → Authorized domains → Add domain →** `bensonhpcheng.github.io`
+**Authentication → Settings** tab **→ Authorized domains → Add domain →** `bensonhpcheng.github.io`
+
+`localhost` and `<PROJECT_ID>.firebaseapp.com` are added automatically; the Pages domain is not.
+
+Direct link: `https://console.firebase.google.com/project/<PROJECT_ID>/authentication/settings`
 
 Skip this and Google sign-in fails silently in production.
 
-### 2.6 Service account key — for the Worker (needed at T-06)
+### 2.6 Deploy security rules — required before the app can read or write
+
+Firestore was created in **production mode**, which denies everything. The app stays broken until the rules from T-02 are deployed.
+
+```bash
+npm run rules:deploy      # firebase deploy --only firestore:rules
+```
+
+Redeploy after every change to `firestore.rules`. Verify in the console under **Firestore → Rules** — the deployed text should match the file.
+
+Local rules testing needs a JDK for the emulator:
+
+```bash
+java -version             # if missing: sudo apt install default-jre
+npm run test:rules        # boots the emulator, runs the suite, tears it down
+```
+
+### 2.7 Service account key — for the Worker (needed at T-06)
 
 1. **Project settings → Service accounts → Generate new private key → Generate key**
 2. A JSON file downloads. **This one IS a secret.** Never commit it.
 
 ```bash
 mkdir -p ~/.spindex-secrets
-mv ~/Downloads/spindex-app-*.json ~/.spindex-secrets/service-account.json
+mv ~/Downloads/spindex-5bc14-*.json ~/.spindex-secrets/service-account.json
 chmod 600 ~/.spindex-secrets/service-account.json
 ```
 
-**Verify:** confirm the Spark plan is active — console left sidebar shows your plan at the bottom. It should read **Spark**, with no payment method attached.
+**Verify:** confirm the Spark plan is active — the bottom-left corner of the sidebar reads **Spark** with an **Upgrade** link beside it. If it says Blaze, a payment method is attached. Detail is under **Settings → Usage and billing**.
+
+> On the **Sign-in method** tab, the *Advanced* section offers **SMS Multi-factor Authentication** with an "Upgrade to enable" link. **Do not click it.** It provisions Identity Platform and relies on SMS, which bills per message — the same trap as Phone auth in a different wrapper.
 
 ---
 
@@ -161,9 +194,25 @@ Needed for T-01B.
 2. **Source → GitHub Actions** (not "Deploy from a branch")
 3. Save
 
-That is the whole manual step; T-01B adds the workflow file that does the deploying.
+The workflow that does the deploying is `.github/workflows/deploy.yml`. It runs unit tests and the build, then publishes `dist/`. Rules tests are not gated in CI yet — run `npm run test:rules` locally before changing `firestore.rules`.
 
-**Verify:** after T-01B's first push to `main`, **Actions** tab shows a green run and `https://bensonhpcheng.github.io/spindex/` loads.
+### 3.1 Firebase config as repo variables
+
+`.env` is gitignored, so CI needs the same six values from somewhere else. They are public by design, so use **variables**, not secrets.
+
+**Repo → Settings → Secrets and variables → Actions → Variables tab → New repository variable**, once for each key in your `.env`:
+
+`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`
+
+Or with the GitHub CLI, from the repo root:
+
+```bash
+grep '^VITE_FIREBASE_' .env | while IFS='=' read -r k v; do gh variable set "$k" --body "$v"; done
+```
+
+If any are missing, the workflow fails at **Check Firebase config variables** rather than shipping a broken bundle.
+
+**Verify:** after the first push to `main`, **Actions** tab shows a green run and `https://bensonhpcheng.github.io/spindex/` loads. Google sign-in there also needs the domain authorized (§2.5).
 
 ---
 

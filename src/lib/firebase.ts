@@ -1,0 +1,54 @@
+import { initializeApp } from 'firebase/app'
+import { getAuth } from 'firebase/auth'
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore'
+
+const required = [
+  'VITE_FIREBASE_API_KEY',
+  'VITE_FIREBASE_AUTH_DOMAIN',
+  'VITE_FIREBASE_PROJECT_ID',
+  'VITE_FIREBASE_STORAGE_BUCKET',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID',
+  'VITE_FIREBASE_APP_ID',
+] as const
+
+const missing = required.filter((key) => !import.meta.env[key])
+if (missing.length > 0) {
+  throw new Error(
+    `Missing Firebase config: ${missing.join(', ')}. ` +
+      'Copy .env.example to .env and fill in the values from the Firebase console ' +
+      '(docs/SETUP.md §2.4).',
+  )
+}
+
+// These values are public by design — they ship in the client bundle.
+// Authorization lives in firestore.rules, not here.
+export const app = initializeApp({
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+})
+
+export const auth = getAuth(app)
+
+// SPEC §4.2: persistentLocalCache with multi-tab support. The legacy
+// enableIndexedDbPersistence is deprecated and fails on a second tab — do not
+// reintroduce it. T-05 builds the offline indicator and duplicate check on top
+// of this cache; enabling it here means auth-gated reads are already warm.
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+})
+
+/**
+ * Firestore web persistence is only supported on Chrome, Safari and Firefox
+ * (SPEC §4.2). Detect rather than fail silently — T-05 surfaces this to the user.
+ */
+export function persistenceSupported(userAgent = navigator.userAgent): boolean {
+  return /chrome|crios|safari|firefox|fxios/i.test(userAgent) && !/edg\/|opr\//i.test(userAgent)
+}

@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Spindex security rules (T-02).
+//
+// There is no server between the client and Firestore, so these rules ARE the
+// authorization layer. Every path is denied unless matched explicitly below.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // v1 runs one auth user per account, so the account document ID is the uid.
+    // Authorizing on that equality costs zero document reads — a get() here
+    // would bill one read against the Spark 50k/day ceiling on every single
+    // request. The v2 member-login upgrade replaces this with a get() on the
+    // account document, at which point the read cost is worth paying.
+    function ownsAccount(accountId) {
+      return isSignedIn() && request.auth.uid == accountId;
+    }
+
+    match /accounts/{accountId} {
+      allow read: if ownsAccount(accountId);
+
+      // ownerAuthUid must match the caller and can never be reassigned,
+      // otherwise an account could be handed to another uid by update.
+      allow create: if ownsAccount(accountId)
+                    && request.resource.data.ownerAuthUid == request.auth.uid;
+      allow update: if ownsAccount(accountId)
+                    && request.resource.data.ownerAuthUid == resource.data.ownerAuthUid;
+
+      // Account deletion would orphan every subcollection document beneath it.
+      // Firestore does not cascade. Not offered in v1.
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read, write: if ownsAccount(accountId);
+      }
+
+      match /records/{recordId} {
+        allow read, write: if ownsAccount(accountId);
+      }
+
+      match /wishlist/{wishlistItemId} {
+        allow read, write: if ownsAccount(accountId);
+      }
+    }
+
+    // Global Discogs cache (SPEC §3) — shared across all accounts so a popular
+    // release is fetched once for everyone. Clients read; only the Cloudflare
+    // Worker writes, via the service-account REST path which bypasses rules
+    // entirely (T-06/T-07).
+    match /cache/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Anything not matched above is denied. Keep this last.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

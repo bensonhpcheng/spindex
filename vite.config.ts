@@ -10,5 +10,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // Rules tests need a running Firestore emulator, so they run separately
+    // via `npm run test:rules` (vitest.rules.config.ts).
+    exclude: ['node_modules/**', 'dist/**', 'tests/rules/**'],
   },
 })
