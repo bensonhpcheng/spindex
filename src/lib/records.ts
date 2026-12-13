@@ -1,0 +1,258 @@
+import type { Timestamp } from 'firebase/firestore'
+
+/** ADR-004: the enum accepts every format from day one; v1's form writes `vinyl`. */
+export const FORMATS = ['vinyl', 'cd', 'cassette'] as const
+export type Format = (typeof FORMATS)[number]
+
+export const GOLDMINE_GRADES = ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'P'] as const
+export type Grade = (typeof GOLDMINE_GRADES)[number]
+
+/**
+ * A record as stored at accounts/{accountId}/records/{recordId} (SPEC §3).
+ * Named CollectionRecord to avoid shadowing TypeScript's built-in `Record`.
+ */
+export interface CollectionRecord {
+  id: string
+  artist: string
+  title: string
+  year: number | null
+  format: Format
+  coverUrl: string | null
+  ownerMemberId: string
+  notes: string | null
+  condition: Grade | null
+  conditionMedia: Grade | null
+  pricePaid: number | null
+  purchaseDate: Timestamp | null
+  promotedFromWishlistAt: Timestamp | null
+  // Reserved — created null, never written in v1 (T-03 acceptance criteria).
+  discogsReleaseId: string | null
+  conditionSleeve: Grade | null
+  userPhotoUrls: string[] | null
+  label: string | null
+  catalogNo: string | null
+  matrix: string | null
+  genres: string[] | null
+  styles: string[] | null
+  createdAt: Timestamp | null
+  updatedAt: Timestamp | null
+}
+
+/** Fields the T-03 form edits. Everything else is set once at creation. */
+export interface RecordInput {
+  artist: string
+  title: string
+  year: number | null
+  ownerMemberId: string
+  notes: string | null
+}
+
+export const RESERVED_FIELDS = [
+  'discogsReleaseId',
+  'conditionSleeve',
+  'userPhotoUrls',
+  'label',
+  'catalogNo',
+  'matrix',
+  'genres',
+  'styles',
+] as const
+
+/**
+ * Full document for a new manual entry. Every reserved field is present and
+ * null so v2 enrichment is an update, never a migration. Timestamps are added
+ * by the caller (serverTimestamp) to keep this function pure and testable.
+ */
+export function buildNewRecord(input: RecordInput) {
+  return {
+    artist: input.artist,
+    title: input.title,
+    year: input.year,
+    format: 'vinyl' as Format,
+    coverUrl: null,
+    ownerMemberId: input.ownerMemberId,
+    notes: input.notes,
+    condition: null,
+    conditionMedia: null,
+    pricePaid: null,
+    purchaseDate: null,
+    promotedFromWishlistAt: null,
+    discogsReleaseId: null,
+    conditionSleeve: null,
+    userPhotoUrls: null,
+    label: null,
+    catalogNo: null,
+    matrix: null,
+    genres: null,
+    styles: null,
+  }
+}
+
+/** The only fields an edit may touch. Reserved fields are never written. */
+export function buildRecordUpdate(input: RecordInput) {
+  return {
+    artist: input.artist,
+    title: input.title,
+    year: input.year,
+    ownerMemberId: input.ownerMemberId,
+    notes: input.notes,
+  }
+}
+
+export const MAX_TEXT = 200
+export const MAX_NOTES = 2000
+const FIRST_RECORD_YEAR = 1888
+
+export interface RecordFormValues {
+  artist: string
+  title: string
+  year: string
+  ownerMemberId: string
+  notes: string
+}
+
+export type RecordValidation =
+  | { ok: true; input: RecordInput }
+  | { ok: false; errors: Partial<Record<keyof RecordFormValues, string>> }
+
+export function validateRecord(
+  values: RecordFormValues,
+  currentYear = new Date().getFullYear(),
+): RecordValidation {
+  const errors: Partial<Record<keyof RecordFormValues, string>> = {}
+  const artist = values.artist.trim()
+  const title = values.title.trim()
+  const notes = values.notes.trim()
+  const yearRaw = values.year.trim()
+
+  if (!artist) errors.artist = 'Who made it?'
+  else if (artist.length > MAX_TEXT) errors.artist = `Keep it under ${MAX_TEXT} characters.`
+
+  if (!title) errors.title = 'What is it called?'
+  else if (title.length > MAX_TEXT) errors.title = `Keep it under ${MAX_TEXT} characters.`
+
+  let year: number | null = null
+  if (yearRaw) {
+    year = Number(yearRaw)
+    if (!/^\d{4}$/.test(yearRaw) || year < FIRST_RECORD_YEAR || year > currentYear + 1) {
+      errors.year = `Use a year between ${FIRST_RECORD_YEAR} and ${currentYear + 1}, or leave it blank.`
+    }
+  }
+
+  if (!values.ownerMemberId) errors.ownerMemberId = 'Choose who owns it.'
+  if (notes.length > MAX_NOTES) errors.notes = `Notes are limited to ${MAX_NOTES} characters.`
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
+  return {
+    ok: true,
+    input: { artist, title, year, ownerMemberId: values.ownerMemberId, notes: notes || null },
+  }
+}
+
+// ── Sort & filter ────────────────────────────────────────────────────────────
+
+export const SORT_KEYS = ['added', 'artist', 'title', 'year'] as const
+export type SortKey = (typeof SORT_KEYS)[number]
+
+export const SORT_LABELS: Record<SortKey, string> = {
+  added: 'Recently added',
+  artist: 'Artist',
+  title: 'Title',
+  year: 'Year',
+}
+
+/** Lowercase, strip accents — "Björk" matches "bjork", "Sigur Rós" matches "ros". */
+export function normalize(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+/** Record-shop convention: "The Beatles" files under B. */
+export function sortableName(name: string): string {
+  return normalize(name).replace(/^(the|a|an)\s+/, '')
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+type Sortable = Pick<CollectionRecord, 'artist' | 'title' | 'year' | 'createdAt'>
+
+function addedMillis(r: Sortable): number {
+  // A record written offline has a pending serverTimestamp (null). It is the
+  // newest thing in the collection, so it sorts first.
+  return r.createdAt ? r.createdAt.toMillis() : Number.POSITIVE_INFINITY
+}
+
+export function sortRecords<T extends Sortable>(records: readonly T[], key: SortKey): T[] {
+  const byArtistThenYear = (a: T, b: T) =>
+    collator.compare(sortableName(a.artist), sortableName(b.artist)) ||
+    (a.year ?? 9999) - (b.year ?? 9999) ||
+    collator.compare(a.title, b.title)
+
+  const compare: Record<SortKey, (a: T, b: T) => number> = {
+    added: (a, b) => addedMillis(b) - addedMillis(a),
+    artist: byArtistThenYear,
+    title: (a, b) => collator.compare(sortableName(a.title), sortableName(b.title)),
+    // Unknown years go last rather than pretending to be year 0.
+    year: (a, b) =>
+      (a.year ?? Number.POSITIVE_INFINITY) - (b.year ?? Number.POSITIVE_INFINITY) ||
+      byArtistThenYear(a, b),
+  }
+  return [...records].sort(compare[key])
+}
+
+/** Every whitespace-separated term must appear in artist or title. */
+export function filterRecords<T extends Pick<CollectionRecord, 'artist' | 'title'>>(
+  records: readonly T[],
+  query: string,
+): T[] {
+  const terms = normalize(query).split(/\s+/).filter(Boolean)
+  if (terms.length === 0) return [...records]
+  return records.filter((r) => {
+    const haystack = normalize(`${r.artist} ${r.title}`)
+    return terms.every((term) => haystack.includes(term))
+  })
+}
+
+// ── Collection stats ─────────────────────────────────────────────────────────
+
+export interface CollectionStats {
+  total: number
+  artists: number
+  earliestYear: number | null
+  latestYear: number | null
+  byMember: { memberId: string; count: number }[]
+  topDecade: number | null
+}
+
+export function collectionStats(
+  records: readonly Pick<CollectionRecord, 'artist' | 'year' | 'ownerMemberId'>[],
+): CollectionStats {
+  const artists = new Set(records.map((r) => sortableName(r.artist)))
+  const years = records.map((r) => r.year).filter((y): y is number => y !== null)
+  const memberCounts = new Map<string, number>()
+  const decadeCounts = new Map<number, number>()
+  for (const r of records) {
+    memberCounts.set(r.ownerMemberId, (memberCounts.get(r.ownerMemberId) ?? 0) + 1)
+    if (r.year !== null) {
+      const decade = Math.floor(r.year / 10) * 10
+      decadeCounts.set(decade, (decadeCounts.get(decade) ?? 0) + 1)
+    }
+  }
+  let topDecade: number | null = null
+  for (const [decade, count] of decadeCounts) {
+    if (topDecade === null || count > (decadeCounts.get(topDecade) ?? 0)) topDecade = decade
+  }
+  return {
+    total: records.length,
+    artists: artists.size,
+    earliestYear: years.length ? Math.min(...years) : null,
+    latestYear: years.length ? Math.max(...years) : null,
+    byMember: [...memberCounts]
+      .map(([memberId, count]) => ({ memberId, count }))
+      .sort((a, b) => b.count - a.count),
+    topDecade,
+  }
+}

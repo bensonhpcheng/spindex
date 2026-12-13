@@ -29,6 +29,13 @@ vi.mock('./lib/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 
+vi.mock('./lib/recordsStore', () => ({
+  useRecords: () => ({ records: [], loading: false, error: null }),
+  addRecord: vi.fn(),
+  updateRecord: vi.fn(),
+  deleteRecord: vi.fn(),
+}))
+
 vi.mock('./lib/useMembers', () => ({
   useMembers: () => ({ members: [], loading: false, error: null }),
 }))

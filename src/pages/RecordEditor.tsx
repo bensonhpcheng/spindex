@@ -1,0 +1,67 @@
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../lib/AuthContext'
+import { accountIdFor } from '../lib/accounts'
+import { useMembers } from '../lib/useMembers'
+import { addRecord, updateRecord, useRecords } from '../lib/recordsStore'
+import RecordForm from '../components/RecordForm'
+import Icon from '../components/Icon'
+
+/** /record/new and /record/:id/edit. */
+export default function RecordEditor() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const accountId = user ? accountIdFor(user) : null
+  const { members, loading: membersLoading } = useMembers(accountId)
+  const { records, loading: recordsLoading } = useRecords(accountId)
+
+  if (!accountId || membersLoading || (id && recordsLoading)) return null
+
+  const existing = id ? records.find((r) => r.id === id) : undefined
+  if (id && !existing) {
+    return (
+      <section className="not-found">
+        <h2>That record isn&rsquo;t on the shelf</h2>
+        <Link to="/collection" className="btn">
+          Back to collection
+        </Link>
+      </section>
+    )
+  }
+
+  // T-03: owner defaults to the signed-in user's member. v1 members are labels
+  // (authUid is reserved), and the first member is created from the auth
+  // profile at sign-up (T-02), so it is the signed-in user's member.
+  const defaultOwner = members[0]?.id ?? ''
+
+  return (
+    <section className="editor">
+      <Link to={existing ? `/record/${existing.id}` : '/collection'} className="back-link">
+        <Icon name="back" /> {existing ? 'Back' : 'Collection'}
+      </Link>
+      <h2>{existing ? 'Edit record' : 'Add a record'}</h2>
+
+      <RecordForm
+        members={members}
+        submitLabel={existing ? 'Save changes' : 'Add to collection'}
+        initial={{
+          artist: existing?.artist ?? '',
+          title: existing?.title ?? '',
+          year: existing?.year?.toString() ?? '',
+          ownerMemberId: existing?.ownerMemberId ?? defaultOwner,
+          notes: existing?.notes ?? '',
+        }}
+        onCancel={() => navigate(-1)}
+        onSubmit={(input) => {
+          if (existing) {
+            updateRecord(accountId, existing.id, input)
+            navigate(`/record/${existing.id}`, { replace: true })
+          } else {
+            const newId = addRecord(accountId, input)
+            navigate(`/record/${newId}`, { replace: true })
+          }
+        }}
+      />
+    </section>
+  )
+}

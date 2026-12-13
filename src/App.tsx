@@ -1,22 +1,31 @@
-import { Link, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes } from 'react-router-dom'
 import { useAuth } from './lib/AuthContext'
 import Home from './pages/Home'
 import Collection from './pages/Collection'
 import Members from './pages/Members'
 import SignIn from './pages/SignIn'
+import RecordDetail from './pages/RecordDetail'
+import RecordEditor from './pages/RecordEditor'
+import { Logo } from './components/Icon'
 
 export default function App() {
   const { user, loading, signOut } = useAuth()
 
   return (
     <div className="app">
-      <header>
-        <h1>Spindex</h1>
+      <header className="topbar">
+        <h1 className="brand">
+          <Logo />
+          Spindex
+        </h1>
         {user && (
-          <nav>
-            <Link to="/">Home</Link> <Link to="/collection">Collection</Link>{' '}
-            <Link to="/members">Members</Link>{' '}
-            <button type="button" className="linklike" onClick={() => void signOut()}>
+          <nav className="nav">
+            <NavLink to="/" end>
+              Home
+            </NavLink>
+            <NavLink to="/collection">Collection</NavLink>
+            <NavLink to="/members">Members</NavLink>
+            <button type="button" className="linklike nav-signout" onClick={() => void signOut()}>
               Sign out
             </button>
           </nav>
@@ -25,7 +34,7 @@ export default function App() {
 
       <main>
         {loading ? (
-          <p>Loading…</p>
+          <p className="muted">Loading…</p>
         ) : !user ? (
           <SignIn />
         ) : (
@@ -33,6 +42,9 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/collection" element={<Collection />} />
             <Route path="/members" element={<Members />} />
+            <Route path="/record/new" element={<RecordEditor />} />
+            <Route path="/record/:id" element={<RecordDetail />} />
+            <Route path="/record/:id/edit" element={<RecordEditor />} />
           </Routes>
         )}
       </main>

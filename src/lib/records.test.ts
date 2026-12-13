@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest'
+import type { Timestamp } from 'firebase/firestore'
+import {
+  FORMATS,
+  RESERVED_FIELDS,
+  buildNewRecord,
+  buildRecordUpdate,
+  collectionStats,
+  filterRecords,
+  sortRecords,
+  sortableName,
+  validateRecord,
+} from './records'
+import { PATTERNS, sleeveArt } from './sleeveArt'
+import { spotifySearchUrl } from './spotify'
+
+const ts = (ms: number) => ({ toMillis: () => ms }) as unknown as Timestamp
+
+const rec = (artist: string, title: string, year: number | null, added: number | null) => ({
+  artist,
+  title,
+  year,
+  createdAt: added === null ? null : ts(added),
+})
+
+const shelf = [
+  rec('The Beatles', 'Abbey Road', 1969, 3),
+  rec('Björk', 'Homogenic', 1997, 1),
+  rec('Aretha Franklin', 'Lady Soul', 1968, 2),
+  rec('Beach House', 'Bloom', null, 4),
+]
+
+const input = { artist: 'Joni Mitchell', title: 'Blue', year: 1971, ownerMemberId: 'm1', notes: null }
+
+describe('buildNewRecord', () => {
+  it('creates every reserved field as null', () => {
+    const doc = buildNewRecord(input) as Record<string, unknown>
+    for (const field of RESERVED_FIELDS) {
+      expect(doc).toHaveProperty(field)
+      expect(doc[field]).toBeNull()
+    }
+  })
+
+  it('writes vinyl, while the enum accepts cd and cassette', () => {
+    expect(buildNewRecord(input).format).toBe('vinyl')
+    expect(FORMATS).toEqual(['vinyl', 'cd', 'cassette'])
+  })
+})
+
+describe('buildRecordUpdate', () => {
+  it('never touches reserved fields', () => {
+    const update = buildRecordUpdate(input) as Record<string, unknown>
+    for (const field of RESERVED_FIELDS) expect(update).not.toHaveProperty(field)
+  })
+})
+
+describe('validateRecord', () => {
+  const ok = { artist: ' Joni Mitchell ', title: 'Blue', year: '1971', ownerMemberId: 'm1', notes: '' }
+
+  it('trims and converts', () => {
+    expect(validateRecord(ok, 2026)).toEqual({ ok: true, input })
+  })
+
+  it('allows a blank year', () => {
+    const result = validateRecord({ ...ok, year: '' }, 2026)
+    expect(result.ok && result.input.year).toBeNull()
+  })
+
+  it.each(['71', '1700', '2099', '19x1'])('rejects year %s', (year) => {
+    const result = validateRecord({ ...ok, year }, 2026)
+    expect(result.ok).toBe(false)
+  })
+
+  it('requires artist, title and owner', () => {
+    const result = validateRecord({ ...ok, artist: ' ', title: '', ownerMemberId: '' })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(['artist', 'ownerMemberId', 'title'])
+  })
+})
+
+describe('sortRecords', () => {
+  const titles = (key: Parameters<typeof sortRecords>[1]) => sortRecords(shelf, key).map((r) => r.title)
+
+  it('files "The Beatles" under B, like a record shop', () => {
+    expect(sortableName('The Beatles')).toBe('beatles')
+    expect(titles('artist')).toEqual(['Lady Soul', 'Bloom', 'Abbey Road', 'Homogenic'])
+  })
+
+  it('sorts by title', () => {
+    expect(titles('title')).toEqual(['Abbey Road', 'Bloom', 'Homogenic', 'Lady Soul'])
+  })
+
+  it('sorts by year with unknown years last', () => {
+    expect(titles('year')).toEqual(['Lady Soul', 'Abbey Road', 'Homogenic', 'Bloom'])
+  })
+
+  it('sorts newest first, with offline (pending) writes at the very top', () => {
+    const withPending = [...shelf, rec('Nina Simone', 'Pastel Blues', 1965, null)]
+    expect(sortRecords(withPending, 'added').map((r) => r.title)).toEqual([
+      'Pastel Blues',
+      'Bloom',
+      'Abbey Road',
+      'Lady Soul',
+      'Homogenic',
+    ])
+  })
+
+  it('does not mutate its input', () => {
+    const copy = [...shelf]
+    sortRecords(shelf, 'title')
+    expect(shelf).toEqual(copy)
+  })
+})
+
+describe('filterRecords', () => {
+  const titles = (q: string) => filterRecords(shelf, q).map((r) => r.title)
+
+  it('returns everything for an empty query', () => {
+    expect(filterRecords(shelf, '   ')).toHaveLength(4)
+  })
+
+  it('ignores case and accents', () => {
+    expect(titles('BJORK')).toEqual(['Homogenic'])
+  })
+
+  it('requires every term, across artist and title', () => {
+    expect(titles('beatles abbey')).toEqual(['Abbey Road'])
+    expect(titles('beatles bloom')).toEqual([])
+  })
+})
+
+describe('collectionStats', () => {
+  it('summarises the shelf', () => {
+    const stats = collectionStats([
+      { artist: 'The Beatles', year: 1969, ownerMemberId: 'a' },
+      { artist: 'Beatles', year: 1965, ownerMemberId: 'a' },
+      { artist: 'Björk', year: 1997, ownerMemberId: 'b' },
+      { artist: 'Nina Simone', year: null, ownerMemberId: 'a' },
+    ])
+    expect(stats).toMatchObject({
+      total: 4,
+      artists: 3,
+      earliestYear: 1965,
+      latestYear: 1997,
+      topDecade: 1960,
+      byMember: [
+        { memberId: 'a', count: 3 },
+        { memberId: 'b', count: 1 },
+      ],
+    })
+  })
+
+  it('handles an empty collection', () => {
+    expect(collectionStats([])).toMatchObject({ total: 0, earliestYear: null, topDecade: null })
+  })
+})
+
+describe('sleeveArt', () => {
+  it('is deterministic and case-insensitive', () => {
+    expect(sleeveArt('Joni Mitchell', 'Blue')).toEqual(sleeveArt('joni mitchell ', 'BLUE'))
+  })
+
+  it('gives different records different sleeves', () => {
+    expect(sleeveArt('Joni Mitchell', 'Blue')).not.toEqual(sleeveArt('Joni Mitchell', 'Court and Spark'))
+  })
+
+  it('stays in range', () => {
+    for (const t of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
+      const art = sleeveArt('x', t)
+      expect(art.hueA).toBeGreaterThanOrEqual(0)
+      expect(art.hueB).toBeLessThan(360)
+      expect(PATTERNS).toContain(art.pattern)
+    }
+  })
+})
+
+describe('spotifySearchUrl', () => {
+  it('builds an open.spotify.com search link', () => {
+    expect(spotifySearchUrl('Joni Mitchell', 'Blue')).toBe(
+      'https://open.spotify.com/search/Joni%20Mitchell%20Blue',
+    )
+  })
+
+  it('strips quotes and encodes special characters', () => {
+    expect(spotifySearchUrl('Simon & Garfunkel', '"Bookends"')).toBe(
+      'https://open.spotify.com/search/Simon%20%26%20Garfunkel%20Bookends',
+    )
+  })
+})
