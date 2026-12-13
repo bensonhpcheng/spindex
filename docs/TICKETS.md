@@ -35,11 +35,12 @@ Ordered by personal value, not by original milestone. ✅ = done.
 | ✅ | **T-01B** PWA install + offline shell | Do I own this? | Done: installable, opens with no signal after the first visit | — |
 | ✅ | **T-05** Instant "Do I own this?" + duplicate warning + offline banner | Do I own this? | Done, except the real-cache benchmark (needs your real collection) | — |
 | ✅ | **T-22** Import from Google Sheet | Getting records in | Done (ADR-040) | Download the sheet as CSV and import it |
-| 1 | **T-21** Find covers + add by search (keyless) | Presentation, getting records in | Real covers for the imported records, then search-to-add | — |
-| 2 | **T-19** Streaming-history import | What to buy next | Ready by the time the export arrives | Spotify export (requested 2026-12-13) |
-| 3 | **T-20** On repeat, not on shelf / On shelf, never played | What to buy next, rediscover | The payoff | — |
-| 4 | T-04 condition, T-09 wishlist | Buying | Condition already imports from the sheet; the legend comes here | — |
-| 5 | T-06 → T-08, T-13, T-15 Discogs | What is it worth? | Optional. Only for prices and pressings | Discogs + Cloudflare accounts |
+| ✅ | **T-21** Find covers + add by search (keyless) | Presentation, getting records in | Done: iTunes catalogue, MusicBrainz fallback | — |
+| ✅ | **T-23** No sign-in screen (ADR-042) | Everything | Done: silent sign-in, optional Google backup | Enable Anonymous sign-in in Firebase (SETUP §2.2 step 6) |
+| 1 | **T-19** Streaming-history import | What to buy next | Ready by the time the export arrives | Spotify export (requested 2026-12-13) |
+| 2 | **T-20** On repeat, not on shelf / On shelf, never played | What to buy next, rediscover | The payoff | — |
+| 3 | T-04 condition, T-09 wishlist | Buying | Condition already imports from the sheet; the legend comes here | — |
+| 4 | T-06 → T-08, T-13, T-15 Discogs | What is it worth? | Optional. Only for prices and pressings | Discogs + Cloudflare accounts |
 | ✕ | ~~T-17, T-18~~ Spotify login | — | Withdrawn (ADR-041) | — |
 
 The milestone groupings below are kept for history; this table is the order to build in.
@@ -467,9 +468,12 @@ The first recommender output, and the simplest. Joins a member's listening aggre
 - Covers are cached by the service worker (already configured), so they work offline after first view
 
 **Acceptance criteria**
-- [ ] Find covers proposes a match for most of the imported records, and nothing is saved without a yes
-- [ ] Failed or missing covers fall back to generated sleeves (ADR-024, ADR-038)
-- [ ] The source's attribution and rate limit are respected
+- [ ] Find covers proposes a match for most of the imported records — *to confirm on the real collection*
+- [x] Nothing is saved without a yes (per record, or Use all)
+- [x] Failed or missing covers fall back to generated sleeves (ADR-024, ADR-038)
+- [x] Attribution shown; one lookup every 3.2 s (iTunes ~20/min); search debounced
+
+**Built:** iTunes Search API first (600px art), MusicBrainz + Cover Art Archive fallback. Matching requires the same artist (or an "X and Y" credit) and tolerates edition suffixes. The spike was skipped: neither host is reachable from the build environment, so the choice rests on documented behaviour and is unit-tested against recorded response shapes.
 
 ---
 

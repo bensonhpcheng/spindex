@@ -4,13 +4,15 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  linkWithPopup,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut as fbSignOut,
 } from 'firebase/auth'
 import type { User } from 'firebase/auth'
 import { auth } from './firebase'
-import { ensureAccount } from './accounts'
+import { ensureAccount, renameDefaultMember } from './accounts'
 
 interface AuthState {
   user: User | null
@@ -21,6 +23,12 @@ interface AuthState {
   signInWithEmail: (email: string, password: string) => Promise<void>
   registerWithEmail: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  /**
+   * ADR-042: upgrade the silent (anonymous) account to a Google one, keeping
+   * the same uid — and so the same collection. Resolves 'exists' when that
+   * Google account already has its own Spindex collection.
+   */
+  linkGoogle: () => Promise<'linked' | 'exists' | 'failed'>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -44,6 +52,9 @@ function readableAuthError(err: unknown): string {
       return 'Sign-in was cancelled.'
     case 'auth/unauthorized-domain':
       return 'This domain is not authorized for sign-in. Add it in the Firebase console (SETUP.md §2.5).'
+    case 'auth/operation-not-allowed':
+    case 'auth/admin-restricted-operation':
+      return 'Automatic sign-in is switched off. In the Firebase console, enable Authentication → Sign-in method → Anonymous (SETUP.md §2.2). Until then, sign in below.'
     case 'auth/network-request-failed':
       return 'No connection. Sign-in needs network access, though your collection works offline.'
     default:
@@ -60,6 +71,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Firebase persists the session in IndexedDB by default, so auth state
     // survives reloads without extra configuration.
     return onAuthStateChanged(auth, (nextUser) => {
+      // ADR-042: no sign-in screen. With no session, sign in silently. The
+      // anonymous uid is persisted, so this happens once per browser.
+      if (!nextUser) {
+        setUser(null)
+        signInAnonymously(auth).catch((err) => {
+          setError(readableAuthError(err))
+          setLoading(false) // fall back to the sign-in screen
+        })
+        return
+      }
       setUser(nextUser)
       setLoading(false)
       if (nextUser) {
@@ -103,6 +124,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signOut() {
         setError(null)
         await fbSignOut(auth)
+      },
+      async linkGoogle() {
+        setError(null)
+        const current = auth.currentUser
+        if (!current) return 'failed'
+        try {
+          const result = await linkWithPopup(current, new GoogleAuthProvider())
+          await renameDefaultMember(result.user)
+          setUser(result.user)
+          return 'linked'
+        } catch (err) {
+          if ((err as { code?: string })?.code === 'auth/credential-already-in-use') return 'exists'
+          setError(readableAuthError(err))
+          return 'failed'
+        }
       },
     }),
     [user, loading, error],

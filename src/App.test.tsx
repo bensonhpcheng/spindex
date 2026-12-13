@@ -21,6 +21,7 @@ const authState = vi.hoisted(() => ({
     signInWithEmail: vi.fn(),
     registerWithEmail: vi.fn(),
     signOut: vi.fn(),
+    linkGoogle: vi.fn(),
   },
 }))
 
@@ -71,7 +72,7 @@ describe('App shell', () => {
     renderApp()
     expect(screen.getByRole('heading', { name: 'Spindex', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Collection' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Members' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })
 

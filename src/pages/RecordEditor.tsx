@@ -51,6 +51,7 @@ export default function RecordEditor() {
           year: existing?.year?.toString() ?? '',
           ownerMemberId: existing?.ownerMemberId ?? defaultOwner,
           notes: existing?.notes ?? '',
+          coverUrl: existing?.coverUrl ?? '',
         }}
         onCancel={() => navigate(-1)}
         onSubmit={(input) => {

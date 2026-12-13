@@ -30,7 +30,14 @@ const shelf = [
   rec('Beach House', 'Bloom', null, 4),
 ]
 
-const input = { artist: 'Joni Mitchell', title: 'Blue', year: 1971, ownerMemberId: 'm1', notes: null }
+const input = {
+  artist: 'Joni Mitchell',
+  title: 'Blue',
+  year: 1971,
+  ownerMemberId: 'm1',
+  notes: null,
+  coverUrl: null,
+}
 
 describe('buildNewRecord', () => {
   it('creates every reserved field as null', () => {

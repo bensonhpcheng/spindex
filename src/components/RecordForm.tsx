@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Sleeve from './Sleeve'
+import AlbumSearch from './AlbumSearch'
 import { findDuplicates, validateRecord } from '../lib/records'
 import type { CollectionRecord, RecordFormValues, RecordInput } from '../lib/records'
 import type { Member } from '../lib/types'
@@ -45,6 +46,7 @@ export default function RecordForm({
         <Sleeve
           artist={values.artist}
           title={values.title}
+          coverUrl={values.coverUrl}
           disc
           size="lg"
           labelColor={owner?.color}
@@ -52,6 +54,30 @@ export default function RecordForm({
       </div>
 
       <div className="record-form-fields">
+        <AlbumSearch
+          onPick={(m) =>
+            setValues((v) => ({
+              ...v,
+              artist: m.artist,
+              title: m.title,
+              year: m.year ? String(m.year) : v.year,
+              coverUrl: m.coverUrl,
+            }))
+          }
+        />
+        {values.coverUrl && (
+          <p className="cover-chosen">
+            Using the found cover.{' '}
+            <button
+              type="button"
+              className="linklike"
+              onClick={() => setValues((v) => ({ ...v, coverUrl: '' }))}
+            >
+              Remove
+            </button>
+          </p>
+        )}
+
         <Field label="Artist" error={errors.artist}>
           <input
             value={values.artist}

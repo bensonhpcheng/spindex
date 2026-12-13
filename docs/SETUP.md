@@ -106,6 +106,7 @@ There is no CLI for this. In the [Firebase console](https://console.firebase.goo
 3. **Sign-in method** tab
 4. Click **Email/Password** → toggle **Enable** (leave "Email link (passwordless sign-in)" off) → **Save**
 5. Click **Add new provider → Google** → toggle **Enable** → set a support email → **Save**
+6. Click **Add new provider → Anonymous** → toggle **Enable** → **Save**. *Required since ADR-042:* the app signs in silently with no sign-in screen. Anonymous auth is free on Spark and bills nothing.
 
 Direct link: `https://console.firebase.google.com/project/<PROJECT_ID>/authentication/providers`
 

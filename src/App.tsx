@@ -7,6 +7,7 @@ import SignIn from './pages/SignIn'
 import RecordDetail from './pages/RecordDetail'
 import RecordEditor from './pages/RecordEditor'
 import Import from './pages/Import'
+import Covers from './pages/Covers'
 import StatusBanner from './components/StatusBanner'
 import { Logo } from './components/Icon'
 
@@ -26,10 +27,12 @@ export default function App() {
               Home
             </NavLink>
             <NavLink to="/collection">Collection</NavLink>
-            <NavLink to="/members">Members</NavLink>
-            <button type="button" className="linklike nav-signout" onClick={() => void signOut()}>
-              Sign out
-            </button>
+            <NavLink to="/members">Settings</NavLink>
+            {!user.isAnonymous && (
+              <button type="button" className="linklike nav-signout" onClick={() => void signOut()}>
+                Sign out
+              </button>
+            )}
           </nav>
         )}
       </header>
@@ -47,6 +50,7 @@ export default function App() {
             <Route path="/collection" element={<Collection />} />
             <Route path="/members" element={<Members />} />
             <Route path="/import" element={<Import />} />
+            <Route path="/covers" element={<Covers />} />
             <Route path="/record/new" element={<RecordEditor />} />
             <Route path="/record/:id" element={<RecordDetail />} />
             <Route path="/record/:id/edit" element={<RecordEditor />} />

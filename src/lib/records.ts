@@ -45,6 +45,8 @@ export interface RecordInput {
   year: number | null
   ownerMemberId: string
   notes: string | null
+  /** From a search result or "Find covers" (T-21). Null for typed entries. */
+  coverUrl: string | null
 }
 
 export const RESERVED_FIELDS = [
@@ -80,7 +82,7 @@ export function buildNewRecord(input: RecordInput, extras: ImportExtras = {}) {
     title: input.title,
     year: input.year,
     format: 'vinyl' as Format,
-    coverUrl: null,
+    coverUrl: input.coverUrl,
     ownerMemberId: input.ownerMemberId,
     notes: input.notes,
     condition: extras.condition ?? null,
@@ -108,6 +110,7 @@ export function buildRecordUpdate(input: RecordInput) {
     year: input.year,
     ownerMemberId: input.ownerMemberId,
     notes: input.notes,
+    coverUrl: input.coverUrl,
   }
 }
 
@@ -121,6 +124,7 @@ export interface RecordFormValues {
   year: string
   ownerMemberId: string
   notes: string
+  coverUrl?: string
 }
 
 export type RecordValidation =
@@ -157,7 +161,15 @@ export function validateRecord(
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return {
     ok: true,
-    input: { artist, title, year, ownerMemberId: values.ownerMemberId, notes: notes || null },
+    input: {
+      artist,
+      title,
+      year,
+      ownerMemberId: values.ownerMemberId,
+      notes: notes || null,
+      // Only https image URLs; anything else is dropped rather than stored.
+      coverUrl: /^https:\/\//.test(values.coverUrl ?? '') ? values.coverUrl!.trim() : null,
+    },
   }
 }
 

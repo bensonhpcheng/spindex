@@ -52,6 +52,7 @@ export default function Collection() {
   if (loading) return <ShelfSkeleton />
   if (error) return <p className="error">{error}</p>
   if (records.length === 0) return <EmptyShelf />
+  const missingCovers = records.filter((r) => !r.coverUrl).length
 
   return (
     <section className="collection">
@@ -106,6 +107,16 @@ export default function Collection() {
           <Icon name="plus" /> <span>Add record</span>
         </Link>
       </div>
+
+      {missingCovers > 0 && !query && (
+        <Link to="/covers" className="covers-nudge">
+          <span>
+            <strong>{missingCovers}</strong> {missingCovers === 1 ? 'record has' : 'records have'}{' '}
+            no cover yet
+          </span>
+          <span className="covers-nudge-cta">Find covers →</span>
+        </Link>
+      )}
 
       {query && (
         <p className="result-count" aria-live="polite">

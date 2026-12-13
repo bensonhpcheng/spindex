@@ -198,6 +198,12 @@ Architectural decision records and their rationale.
   - *Consequence for T-21:* adding by search can no longer use the Spotify API. Replace it with a **keyless** catalogue that browsers can call directly: MusicBrainz + Cover Art Archive (no key, CORS-enabled, 1 request/second, strong on vinyl releases), or the iTunes Search API (no key, good artwork). T-21 starts with a short check of which one returns better covers for this collection.
   - *Upside:* the same source can **fill in covers for the imported records**, which is the biggest single improvement to how the shelf looks (ADR-038).
 
+- **ADR-042 (No sign-in screen) — amends ADR-009:** The owner does not want a login. Removing auth entirely is not an option: the repo and URL are public, and Firestore rules are the only lock on the data. Without auth, anyone with the link could read or wipe the collection.
+  - **Decision: silent anonymous sign-in.** On first open the app calls `signInAnonymously`; Firebase persists that identity, so it is invisible from then on. Security rules are unchanged (`request.auth.uid == accountId` holds for anonymous users), and it is free on Spark.
+  - **Backup is opt-in:** Settings → *Back up with Google* calls `linkWithPopup`, which upgrades the same uid, so the collection is untouched. That is also how a second device reaches the same collection. If that Google account already has a collection, the user is asked before switching to it.
+  - **Sign out is hidden for anonymous users:** signing out would abandon the collection with no way back.
+  - **Known limit:** on iPhone, Safari and an installed home-screen app keep separate storage, so each gets its own silent identity. *Install first, then import inside the installed app* — or link Google in both. If anonymous sign-in is disabled in the console, the old sign-in screen appears as a fallback with instructions.
+
 ---
 
 ## Status

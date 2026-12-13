@@ -42,7 +42,9 @@ export async function ensureAccount(user: User): Promise<void> {
 
   const batch = writeBatch(db)
   batch.set(ref, {
-    name: `${defaultMemberName(user.displayName, user.email)}'s collection`,
+    name: user.isAnonymous
+      ? 'My collection'
+      : `${defaultMemberName(user.displayName, user.email)}'s collection`,
     createdAt: serverTimestamp(),
     ownerAuthUid: user.uid,
   })
@@ -53,6 +55,24 @@ export async function ensureAccount(user: User): Promise<void> {
     createdAt: serverTimestamp(),
   })
   await batch.commit()
+}
+
+/**
+ * After a silent account is upgraded to Google (ADR-042), its first member is
+ * still the placeholder "Me". Give it the real name; leave any name the user
+ * already chose alone.
+ */
+export async function renameDefaultMember(user: User): Promise<void> {
+  const name = user.displayName?.trim()
+  if (!name) return
+  const snap = await getDocs(
+    query(
+      membersRef(accountIdFor(user)),
+      where('name', '==', defaultMemberName(null, null)),
+      limit(1),
+    ),
+  )
+  if (!snap.empty) await updateDoc(snap.docs[0].ref, { name: defaultMemberName(name, null) })
 }
 
 export async function addMember(
@@ -88,9 +108,7 @@ export async function recolorMember(
 
 export class MemberInUseError extends Error {
   constructor(memberName: string) {
-    super(
-      `${memberName} owns records in this collection. Reassign or delete those records first.`,
-    )
+    super(`${memberName} owns records in this collection. Reassign or delete those records first.`)
     this.name = 'MemberInUseError'
   }
 }

@@ -65,6 +65,13 @@ export function updateRecord(accountId: string, recordId: string, input: RecordI
   }).catch(report('update the record'))
 }
 
+export function setCover(accountId: string, recordId: string, coverUrl: string | null): void {
+  void updateDoc(doc(recordsRef(accountId), recordId), {
+    coverUrl,
+    updatedAt: serverTimestamp(),
+  }).catch(report('save the cover'))
+}
+
 export function deleteRecord(accountId: string, recordId: string): void {
   void deleteDoc(doc(recordsRef(accountId), recordId)).catch(report('delete the record'))
 }

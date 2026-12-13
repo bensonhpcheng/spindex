@@ -1,11 +1,14 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
+import { auth } from '../lib/firebase'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { accountIdFor, addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 
 export default function Members() {
-  const { user } = useAuth()
+  const { user, linkGoogle, signOut } = useAuth()
   const accountId = user ? accountIdFor(user) : null
   const { members, loading } = useMembers(accountId)
 
@@ -47,12 +50,58 @@ export default function Members() {
     }
   }
 
+  async function onBackup() {
+    const result = await linkGoogle()
+    if (result !== 'exists') return
+    const ok = window.confirm(
+      'That Google account already has a Spindex collection. Switch to it? ' +
+        'Records added on this device that were never backed up will stay behind.',
+    )
+    if (ok) await signInWithPopup(auth, new GoogleAuthProvider()).catch(() => undefined)
+  }
+
   return (
-    <section>
-      <h2>Members</h2>
-      <p>
-        Members are labels for who owns which record. They do not sign in separately — everyone
-        shares this account.
+    <section className="settings">
+      <h2>Settings</h2>
+
+      <div className="settings-card">
+        <h3>Backup &amp; other devices</h3>
+        {user?.isAnonymous ? (
+          <>
+            <p className="muted">
+              Your collection is saved to the cloud and works offline, with no sign-in. To open it
+              on another phone or computer, or to keep it if this browser&rsquo;s data is cleared,
+              link a Google account. It stays the same collection.
+            </p>
+            <button type="button" className="btn btn-primary" onClick={() => void onBackup()}>
+              Back up with Google
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="muted">
+              Backed up{user?.email ? ` as ${user.email}` : ''}. On another device, open Spindex, go
+              to Settings and choose Back up with Google with the same account.
+            </p>
+            <button type="button" className="btn" onClick={() => void signOut()}>
+              Sign out of this device
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="settings-card">
+        <h3>Import</h3>
+        <p className="muted">Bring in your Google Sheet log.</p>
+        <Link to="/import" className="btn">
+          Import from sheet
+        </Link>
+      </div>
+
+      <h3>Owner labels</h3>
+      <p className="muted">
+        Who each record belongs to. Labels don&rsquo;t sign in. With one label, owners stay hidden
+        everywhere.
       </p>
 
       <ul className="members">
@@ -111,7 +160,7 @@ export default function Members() {
 
       <form onSubmit={onAdd}>
         <label>
-          Add a member
+          Add a label
           <input value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
         <button type="submit">Add</button>
