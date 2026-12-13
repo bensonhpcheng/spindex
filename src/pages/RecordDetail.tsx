@@ -87,6 +87,12 @@ export default function RecordDetail() {
                 </dd>
               </div>
             )}
+            {record.condition && (
+              <div>
+                <dt>Condition</dt>
+                <dd>{record.condition}</dd>
+              </div>
+            )}
             <div>
               <dt>Added</dt>
               <dd>
@@ -95,6 +101,7 @@ export default function RecordDetail() {
             </div>
           </dl>
 
+          {record.label && <p className="detail-label">{record.label}</p>}
           {record.notes && <p className="notes">{record.notes}</p>}
 
           <div className="detail-actions">

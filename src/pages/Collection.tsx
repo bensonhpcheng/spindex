@@ -99,6 +99,9 @@ export default function Collection() {
           </button>
         </div>
 
+        <Link to="/import" className="btn btn-ghost toolbar-import">
+          Import
+        </Link>
         <Link to="/record/new" className="btn btn-primary toolbar-add">
           <Icon name="plus" /> <span>Add record</span>
         </Link>

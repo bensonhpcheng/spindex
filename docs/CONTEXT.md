@@ -3,7 +3,7 @@
 Architectural decision records and their rationale.
 
 **Revision:** 2026-08-05. ADRs 001, 002, 007, 016, 018, 019, 020, 021, 022, 023, 024, 025 amended or superseded following an external API audit. ADRs 026–033 added.
-**Revision:** 2026-12-13. Spotify reinstated in a narrower form: ADR-026 amended, ADR-027 amended, ADRs 035–038 added. ADR-039 re-scopes the app to a single user and reorders the build by personal value.
+**Revision:** 2026-12-13. Spotify reinstated in a narrower form: ADR-026 amended, ADR-027 amended, ADRs 035–038 added. ADR-039 re-scopes the app to a single user and reorders the build by personal value. ADR-040 adds the sheet import; ADR-041 drops Spotify login.
 
 ## Project Vocabulary
 - **Collection**: Records the user physically owns
@@ -186,6 +186,17 @@ Architectural decision records and their rationale.
   - **Spotify search as the add path (T-21) moves ahead of Discogs.** Once T-18 has a token, searching Spotify gives real cover art, the exact year and an album ID in one tap, straight from the browser. That fixes job 2, makes the shelf look like the real records (job 4), and needs no Worker. Discogs search (T-08) stays for pressings and for albums Spotify does not carry.
   - **Discogs (T-06/T-07/T-13/T-15) becomes optional,** needed only for prices (job 5) and pressing-level detail. Most of the Worker complexity in this spec exists for the least frequent job.
   - **T-20 gains its mirror image:** "on the shelf, never played" — records owned but absent from the listening history, to rediscover or sell.
+
+- **ADR-040 (Import from the existing sheet; two owner labels):** The owner already keeps the collection in a Google Sheet (columns: Artist/Band, Album Title, Release Year, Label / Catalog #, Country/Pressing Info, Format, Genre/Sub-Genre, Condition, Cleaned/Serviced, Personal Notes, Estimated Value, Discogs URL). Retyping it would be the first reason to abandon the app.
+  - **CSV or paste, parsed on the device.** File → Download → CSV, or copy-paste (tab-separated). No Google API, no OAuth, nothing uploaded. Columns are matched by name, so reordering the sheet does not break it.
+  - **Owner labels: exactly two in practice,** the owner and their partner. Members stay labels (ADR-013). This is the case ADR-039's "hidden until a second member exists" rule was written for: add the second label and the owner UI appears everywhere.
+  - **Owner suggested from the note.** The sheet's "Personal Notes" records provenance ("<name> Dad", "Target", "gift"). A note that mentions a label's name suggests that label; everything else defaults to the owner. Every row is editable before import.
+  - **Reserved fields may be written by import.** T-03 kept `label`, `genres`, `discogsReleaseId` and `condition` null for manual entry. Throwing away data the owner already typed would be worse than writing a v2 field early, so import fills them when the sheet has them. Manual entry is unchanged.
+  - **Re-import is safe:** rows already in the collection (artist + title, ignoring case, accents, articles and punctuation) start unticked. Repeats *within* the sheet are kept, because two copies of one album (an original and a reissue) are both real.
+
+- **ADR-041 (No Spotify login) — amends ADR-035:** The owner does not want to link Spotify accounts. T-17 and T-18 are withdrawn. What survives needs no login: the Listen on Spotify link (T-16) and the streaming-history import (T-19), which reads the owner's own data export.
+  - *Consequence for T-21:* adding by search can no longer use the Spotify API. Replace it with a **keyless** catalogue that browsers can call directly: MusicBrainz + Cover Art Archive (no key, CORS-enabled, 1 request/second, strong on vinyl releases), or the iTunes Search API (no key, good artwork). T-21 starts with a short check of which one returns better covers for this collection.
+  - *Upside:* the same source can **fill in covers for the imported records**, which is the biggest single improvement to how the shelf looks (ADR-038).
 
 ---
 

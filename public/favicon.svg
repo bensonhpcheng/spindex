@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
+
+<g transform="translate(50 50) scale(1)">
+<circle r="46" fill="#f5ede3"/>
+<circle r="38" fill="#14110f"/>
+<circle r="34" fill="none" stroke="#f5ede3" stroke-opacity=".14" stroke-width="1"/><circle r="30" fill="none" stroke="#f5ede3" stroke-opacity=".14" stroke-width="1"/><circle r="26" fill="none" stroke="#f5ede3" stroke-opacity=".14" stroke-width="1"/><circle r="22" fill="none" stroke="#f5ede3" stroke-opacity=".14" stroke-width="1"/>
+<circle r="16" fill="#ff6a3d"/>
+<circle r="3.2" fill="#14110f"/>
+</g></svg>

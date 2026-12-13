@@ -63,7 +63,18 @@ export const RESERVED_FIELDS = [
  * null so v2 enrichment is an update, never a migration. Timestamps are added
  * by the caller (serverTimestamp) to keep this function pure and testable.
  */
-export function buildNewRecord(input: RecordInput) {
+/**
+ * Extra fields only the sheet import supplies (ADR-040). Manual entry never
+ * sets them, so for manual records every reserved field stays null.
+ */
+export interface ImportExtras {
+  label?: string | null
+  condition?: Grade | null
+  genres?: string[] | null
+  discogsReleaseId?: string | null
+}
+
+export function buildNewRecord(input: RecordInput, extras: ImportExtras = {}) {
   return {
     artist: input.artist,
     title: input.title,
@@ -72,18 +83,19 @@ export function buildNewRecord(input: RecordInput) {
     coverUrl: null,
     ownerMemberId: input.ownerMemberId,
     notes: input.notes,
-    condition: null,
-    conditionMedia: null,
+    condition: extras.condition ?? null,
+    // ADR-015: v1 writes the single grade to conditionMedia as well.
+    conditionMedia: extras.condition ?? null,
     pricePaid: null,
     purchaseDate: null,
     promotedFromWishlistAt: null,
-    discogsReleaseId: null,
+    discogsReleaseId: extras.discogsReleaseId ?? null,
     conditionSleeve: null,
     userPhotoUrls: null,
-    label: null,
+    label: extras.label ?? null,
     catalogNo: null,
     matrix: null,
-    genres: null,
+    genres: extras.genres ?? null,
     styles: null,
   }
 }
@@ -255,4 +267,27 @@ export function collectionStats(
       .sort((a, b) => b.count - a.count),
     topDecade,
   }
+}
+
+// ── Duplicates ("Do I own this?") ────────────────────────────────────────────
+
+/** Comparison key: accent-, case- and leading-article-insensitive, punctuation ignored. */
+export function matchKey(text: string): string {
+  return sortableName(text)
+    .replace(/&/g, 'and')
+    .replace(/['’`.]/g, '') // "Sgt. Pepper's" ≡ "Sgt Peppers"
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** Records with the same artist and title, ignoring case, accents and punctuation. */
+export function findDuplicates<T extends Pick<CollectionRecord, 'artist' | 'title'>>(
+  records: readonly T[],
+  artist: string,
+  title: string,
+): T[] {
+  const a = matchKey(artist)
+  const t = matchKey(title)
+  if (!a || !t) return []
+  return records.filter((r) => matchKey(r.artist) === a && matchKey(r.title) === t)
 }

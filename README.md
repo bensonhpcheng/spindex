@@ -8,7 +8,7 @@ Its primary job is answering **"what do I own?"** — including while standing i
 
 **Live:** https://bensonhpcheng.github.io/spindex/ (deploys on every push to `main`).
 
-Record tracking (T-03) and the Listen on Spotify link (T-16) are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
+Record tracking, Google Sheet import, offline "Do I own this?", install-to-home-screen, and the Listen on Spotify link are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
 
 ## Design constraint
 
@@ -25,7 +25,7 @@ Record tracking (T-03) and the Listen on Spotify link (T-16) are built. See [`do
 
 Cloudflare Workers exist in this stack specifically because Firebase's free tier blocks outbound network calls, which the Discogs integration requires.
 
-Spotify was cut in August 2026 when Developer Mode began requiring Premium. It returned in December 2026 in a household-only form: the owner already pays for Premium, so the incremental cost is zero. It covers a Listen on Spotify link, a browser-only PKCE link to members' own libraries, and an on-device import of Spotify's data export. See [`docs/SPEC.md`](docs/SPEC.md) §4.5 and ADR-035–038.
+Spotify was cut in August 2026 when Developer Mode began requiring Premium. It returned in December 2026 in a household-only form: the owner already pays for Premium, so the incremental cost is zero. It covers a Listen on Spotify link and an on-device import of Spotify's data export. No Spotify login (ADR-041). See [`docs/SPEC.md`](docs/SPEC.md) §4.5 and ADR-035–038.
 
 ## Development
 
@@ -47,7 +47,7 @@ Copy `.env.example` to `.env` and fill in the Firebase web config (docs/SETUP.md
 
 ## Milestones
 
-**Build order (single user, ADR-039):** PWA install + offline → "Do I own this?" check → Spotify history import → Spotify link → add by Spotify search → "on repeat, not on your shelf". Discogs prices come last and are optional. The full table is in [`docs/TICKETS.md`](docs/TICKETS.md).
+**Build order (single user, ADR-039–041):** find real covers + add by search → Spotify history import → "on repeat, not on your shelf". Discogs prices come last and are optional. No Spotify login. The full table is in [`docs/TICKETS.md`](docs/TICKETS.md).
 
 Original milestones (history):
 

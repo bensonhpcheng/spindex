@@ -6,6 +6,8 @@ import Members from './pages/Members'
 import SignIn from './pages/SignIn'
 import RecordDetail from './pages/RecordDetail'
 import RecordEditor from './pages/RecordEditor'
+import Import from './pages/Import'
+import StatusBanner from './components/StatusBanner'
 import { Logo } from './components/Icon'
 
 export default function App() {
@@ -32,6 +34,8 @@ export default function App() {
         )}
       </header>
 
+      {user && <StatusBanner />}
+
       <main>
         {loading ? (
           <p className="muted">Loading…</p>
@@ -42,6 +46,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/collection" element={<Collection />} />
             <Route path="/members" element={<Members />} />
+            <Route path="/import" element={<Import />} />
             <Route path="/record/new" element={<RecordEditor />} />
             <Route path="/record/:id" element={<RecordDetail />} />
             <Route path="/record/:id/edit" element={<RecordEditor />} />
@@ -51,8 +56,8 @@ export default function App() {
 
       <footer>
         <small>
-          This application uses Discogs&rsquo; API but is not affiliated with, sponsored or
-          endorsed by Discogs. &lsquo;Discogs&rsquo; is a trademark of Zink Media, LLC.
+          This application uses Discogs&rsquo; API but is not affiliated with, sponsored or endorsed
+          by Discogs. &lsquo;Discogs&rsquo; is a trademark of Zink Media, LLC.
         </small>
       </footer>
     </div>

@@ -138,11 +138,12 @@ Three independent pieces, each useful alone:
 | Piece | Needs | Gives | Ticket |
 |---|---|---|---|
 | **Listen on Spotify** link | nothing | Open the album in Spotify from record detail | T-16 ✅ |
-| **Spotify link** (PKCE, browser-only) | Owner's existing Premium; member on the Dashboard allowlist (≤5) | Saved albums, liked songs, top artists/tracks, refreshable | T-17, T-18 |
+| ~~Spotify link (PKCE)~~ | — | Withdrawn: no Spotify login (ADR-041) | ~~T-17, T-18~~ |
 | **Streaming-history import** | Nothing but the member's own Spotify data export | Years of plays per album, parsed on-device | T-19 |
 
 - **No Worker involvement.** PKCE needs no client secret; Spotify calls go browser → `api.spotify.com`. The import makes no network calls at all.
 - **Tokens never leave the device.** Firestore stores only aggregates: `accounts/{accountId}/listening/{memberId}` (shape in T-19).
+- **Import from the owner's Google Sheet** (CSV/paste, on-device) is the main way records get in — ADR-040, T-22.
 - **Degrades to absent.** If the link fails (Premium lapsed, token revoked, member not allowlisted), Spotify surfaces disappear and the rest of the app is untouched.
 - **Still impossible, still out:** reading any playlist or library the member does not own (§9 point 1).
 

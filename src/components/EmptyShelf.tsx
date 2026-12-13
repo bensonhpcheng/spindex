@@ -19,6 +19,9 @@ export default function EmptyShelf() {
       <Link to="/record/new" className="btn btn-primary btn-lg">
         <Icon name="plus" /> Add your first record
       </Link>
+      <p className="empty-alt">
+        Already keep a list? <Link to="/import">Import your Google Sheet</Link>
+      </p>
     </section>
   )
 }

@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
-import { deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import {
+  deleteDoc,
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore'
+import { db } from './firebase'
 import { recordsRef } from './accounts'
 import { buildNewRecord, buildRecordUpdate } from './records'
-import type { CollectionRecord, RecordInput } from './records'
+import type { CollectionRecord, ImportExtras, RecordInput } from './records'
 
 /*
  * Writes are fire-and-forget on purpose. A Firestore write promise resolves
@@ -25,6 +34,28 @@ export function addRecord(accountId: string, input: RecordInput): string {
     updatedAt: serverTimestamp(),
   }).catch(report('save the record'))
   return ref.id
+}
+
+/**
+ * Sheet import (ADR-040). Batched: Firestore allows 500 writes per batch, and a
+ * batch is one round trip, so 300 records cost one sync, not 300. Like single
+ * writes, not awaited — works offline and syncs later.
+ */
+export function importRecords(
+  accountId: string,
+  items: { input: RecordInput; extras: ImportExtras }[],
+): void {
+  for (let start = 0; start < items.length; start += 450) {
+    const batch = writeBatch(db)
+    for (const { input, extras } of items.slice(start, start + 450)) {
+      batch.set(doc(recordsRef(accountId)), {
+        ...buildNewRecord(input, extras),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    }
+    void batch.commit().catch(report('import records'))
+  }
 }
 
 export function updateRecord(accountId: string, recordId: string, input: RecordInput): void {

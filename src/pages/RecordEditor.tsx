@@ -43,6 +43,7 @@ export default function RecordEditor() {
 
       <RecordForm
         members={members}
+        others={existing ? records.filter((r) => r.id !== existing.id) : records}
         submitLabel={existing ? 'Save changes' : 'Add to collection'}
         initial={{
           artist: existing?.artist ?? '',

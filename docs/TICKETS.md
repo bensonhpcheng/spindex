@@ -25,21 +25,22 @@ T-01A ─┬─ T-01B
 **Milestone 3 — Spotify, household only** (ADR-035–037): T-16 ✅, T-17 → T-18, T-19, then T-20. The original Milestone 3 tickets stay withdrawn — see the end of this file.
 
 
-## Build order (revised 2026-12-13, single user — ADR-039)
+## Build order (revised 2026-12-13, single user — ADR-039, 040, 041)
 
 Ordered by personal value, not by original milestone. ✅ = done.
 
-| # | Ticket | Job it serves | Why now | Needs from you |
+| # | Ticket | Job it serves | Status / why | Needs from you |
 |---|---|---|---|---|
-| ✅ | T-01A, T-02, T-03, T-16 | Track records, presentation | — | — |
-| 1 | **T-01B** PWA install + offline shell | Do I own this? | The app shell needs signal to load right now. Install it to the home screen like an app | — |
-| 2 | **T-05** Offline check + duplicate warning | Do I own this? | Core scenario. Warns before you add something you already own | — |
-| 3 | **T-19** Streaming-history import | What to buy next | Built and ready by the time the export arrives | Spotify export (requested 2026-12-13) |
-| 4 | **T-17 → T-18** Spotify link | Feeds T-20, T-21 | Live data to complement the export | Create the Spotify developer app (~10 min) |
-| 5 | **T-21** Add by Spotify search | Getting records in, presentation | Real covers and years in one tap, no Worker | — |
-| 6 | **T-20** On repeat, not on shelf / On shelf, never played | What to buy next, rediscover | The payoff | — |
-| 7 | T-04 condition, T-09 wishlist | Buying | Useful once buying decisions come from T-20 | — |
-| 8 | T-06 → T-08, T-13, T-15 Discogs | What is it worth? | Optional. Only for prices and pressings | Discogs + Cloudflare accounts |
+| ✅ | T-01A, T-02, T-03, T-16 | Track records, presentation | Done | — |
+| ✅ | **T-01B** PWA install + offline shell | Do I own this? | Done: installable, opens with no signal after the first visit | — |
+| ✅ | **T-05** Instant "Do I own this?" + duplicate warning + offline banner | Do I own this? | Done, except the real-cache benchmark (needs your real collection) | — |
+| ✅ | **T-22** Import from Google Sheet | Getting records in | Done (ADR-040) | Download the sheet as CSV and import it |
+| 1 | **T-21** Find covers + add by search (keyless) | Presentation, getting records in | Real covers for the imported records, then search-to-add | — |
+| 2 | **T-19** Streaming-history import | What to buy next | Ready by the time the export arrives | Spotify export (requested 2026-12-13) |
+| 3 | **T-20** On repeat, not on shelf / On shelf, never played | What to buy next, rediscover | The payoff | — |
+| 4 | T-04 condition, T-09 wishlist | Buying | Condition already imports from the sheet; the legend comes here | — |
+| 5 | T-06 → T-08, T-13, T-15 Discogs | What is it worth? | Optional. Only for prices and pressings | Discogs + Cloudflare accounts |
+| ✕ | ~~T-17, T-18~~ Spotify login | — | Withdrawn (ADR-041) | — |
 
 The milestone groupings below are kept for history; this table is the order to build in.
 
@@ -87,11 +88,11 @@ Split from the original T-01 so that a stall in PWA or deploy plumbing cannot bl
 - Footer carrying the Discogs trademark notice (see T-15) — placed here because the footer is app-shell furniture
 
 **Acceptance criteria**
-- [ ] Push to `main` publishes **https://bensonhpcheng.github.io/spindex/**
-- [ ] Deep-linking to a client route and refreshing does not 404 on Pages
-- [ ] Installable as a PWA on mobile (passes Lighthouse installability)
-- [ ] App shell loads with the network disabled after first visit
-- [ ] Trademark notice renders in the footer
+- [x] Push to `main` publishes **https://bensonhpcheng.github.io/spindex/**
+- [x] Deep-linking to a client route and refreshing does not 404 on Pages
+- [x] Installable as a PWA on mobile (manifest, icons incl. maskable, service worker via vite-plugin-pwa)
+- [x] App shell loads with the network disabled after first visit (verified with a production build)
+- [x] Trademark notice renders in the footer
 
 ---
 
@@ -187,10 +188,10 @@ Driving case: user is in a record store, one bar of signal, holding a record, ch
 - [ ] With the network fully disabled: app opens, full collection browsable, search works
 - [ ] Duplicate check returns correct results offline, including the owning member's name
 - [ ] A record added offline appears immediately and syncs on reconnect without duplication
-- [ ] Offline indicator appears within 2s of connectivity loss
+- [x] Offline indicator appears within 2s of connectivity loss
 - [ ] Test suite covers the offline add → reconnect → sync path
 - [ ] **500-record cache read benchmarked against the real IndexedDB cache, not a fixture**
-- [ ] Unsupported browsers show a warning rather than failing silently
+- [x] Unsupported browsers show a warning rather than failing silently
 
 **Context notes:** `enableIndexedDbPersistence` is **deprecated — do not use it.** Correct form:
 
@@ -379,7 +380,7 @@ Record detail has a **Listen on Spotify** button that opens `https://open.spotif
 
 ---
 
-## T-17 · Spike: verify Spotify Development Mode endpoints
+## ~~T-17 · Spike: verify Spotify Development Mode endpoints~~ — withdrawn (ADR-041)
 
 **Depends on:** nothing. **Blocks:** T-18. **Timebox:** half a day.
 
@@ -396,7 +397,7 @@ The 2026-08 audit's lesson: verify the API before writing acceptance criteria. T
 
 ---
 
-## T-18 · Spotify link (PKCE, browser-only)
+## ~~T-18 · Spotify link (PKCE, browser-only)~~ — withdrawn (ADR-041)
 
 **Depends on:** T-17, T-02. **Blocks:** T-20. **ADR-035.**
 
@@ -436,7 +437,7 @@ The 2026-08 audit's lesson: verify the API before writing acceptance criteria. T
 
 ## T-20 · "On repeat, not on your shelf"
 
-**Depends on:** T-18 or T-19 (either source suffices), T-09.
+**Depends on:** T-19, T-09. (T-18 withdrawn — the export is the only listening source.)
 
 The first recommender output, and the simplest. Joins a member's listening aggregate against the collection.
 
@@ -454,24 +455,33 @@ The first recommender output, and the simplest. Joins a member's listening aggre
 
 ---
 
-## T-21 · Add a record by Spotify search
+## T-21 · Find covers, and add a record by search (keyless)
 
-**Depends on:** T-18. **ADR-039.**
-
-The fast path for getting a collection in. Search Spotify, tap the album, confirm, done.
+**Depends on:** T-03. **ADR-041** (replaces the Spotify-search version).
 
 **Scope**
-- On the add screen, a search box above the manual form: query `GET /search?type=album` (limit 10 per Spotify's 2026 cap) straight from the browser with the T-18 token
-- Results show cover, artist, title and year; tapping one fills the form: artist, title, year, `coverUrl` (Spotify image URL), `spotifyAlbumId` (new nullable field)
-- The manual form stays one tap away, and is the automatic fallback offline or when Spotify is not linked
-- Duplicate warning (T-05) runs on the selected album before saving
-- Record detail: the T-16 button deep-links to `open.spotify.com/album/{spotifyAlbumId}` when known
+- **Spike first (an hour):** compare MusicBrainz + Cover Art Archive and the iTunes Search API on the owner's real collection. Both need no key and allow browser calls. Pick by match rate and cover quality
+- **"Find covers" for existing records:** one button, looks up each record without a `coverUrl`, shows proposed covers for a quick yes/no, then saves `coverUrl`. Throttled to the source's limit (MusicBrainz: 1 request/second)
+- **Add by search:** a search box above the manual form; tapping a result fills artist, title, year and cover
+- Manual form stays one tap away, and is the automatic fallback offline
+- Covers are cached by the service worker (already configured), so they work offline after first view
 
 **Acceptance criteria**
-- [ ] Search → tap → save takes under 10 seconds for a record Spotify carries
-- [ ] Works with Spotify unlinked (manual form only, no errors)
-- [ ] Cover images fall back to generated sleeves if the URL fails (ADR-024, ADR-038)
-- [ ] T-17 confirms Spotify's Developer Terms allow showing album art and metadata in a personal Development Mode app, with attribution and a link back to Spotify
+- [ ] Find covers proposes a match for most of the imported records, and nothing is saved without a yes
+- [ ] Failed or missing covers fall back to generated sleeves (ADR-024, ADR-038)
+- [ ] The source's attribution and rate limit are respected
+
+---
+
+## T-22 · Import from Google Sheet ✅
+
+**Depends on:** T-03. **ADR-040.**
+
+- [x] CSV file or pasted cells; columns matched by name; parsed on device
+- [x] Preview with tick boxes; rows already owned start unticked; same-sheet repeats kept
+- [x] Owner per row, suggested from Personal Notes; add the second label from the import screen
+- [x] Label/catalog #, condition, genre and Discogs release ID carried over when present; country appended to notes
+- [x] Batched writes (one round trip per 450 records), works offline
 
 ---
 

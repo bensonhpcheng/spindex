@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import Sleeve from './Sleeve'
-import { validateRecord } from '../lib/records'
-import type { RecordFormValues, RecordInput } from '../lib/records'
+import { findDuplicates, validateRecord } from '../lib/records'
+import type { CollectionRecord, RecordFormValues, RecordInput } from '../lib/records'
 import type { Member } from '../lib/types'
 
 interface RecordFormProps {
   initial: RecordFormValues
   members: Member[]
+  /** The rest of the collection, for the "you already own this" warning (T-05). */
+  others?: CollectionRecord[]
   submitLabel: string
   onSubmit: (input: RecordInput) => void
   onCancel: () => void
@@ -16,6 +18,7 @@ interface RecordFormProps {
 export default function RecordForm({
   initial,
   members,
+  others = [],
   submitLabel,
   onSubmit,
   onCancel,
@@ -27,6 +30,7 @@ export default function RecordForm({
     setValues((v) => ({ ...v, [key]: value }))
 
   const owner = members.find((m) => m.id === values.ownerMemberId)
+  const dupes = findDuplicates(others, values.artist, values.title)
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -66,6 +70,18 @@ export default function RecordForm({
             placeholder="Blue"
           />
         </Field>
+
+        {dupes.length > 0 && (
+          <p className="dup-warning" role="status">
+            <strong>You already own this</strong>
+            {dupes.length > 1 ? ` (${dupes.length} copies)` : ''}
+            {dupes[0].year ? ` — ${dupes[0].year}` : ''}
+            {members.length > 1 && members.find((m) => m.id === dupes[0].ownerMemberId)
+              ? `, ${members.find((m) => m.id === dupes[0].ownerMemberId)!.name}’s`
+              : ''}
+            . Save anyway to add another copy.
+          </p>
+        )}
 
         <Field label="Year" hint="Optional" error={errors.year}>
           <input
