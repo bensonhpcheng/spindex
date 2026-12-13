@@ -3,15 +3,17 @@
 Architectural decision records and their rationale.
 
 **Revision:** 2026-08-05. ADRs 001, 002, 007, 016, 018, 019, 020, 021, 022, 023, 024, 025 amended or superseded following an external API audit. ADRs 026–033 added.
+**Revision:** 2026-12-13. Spotify reinstated in a narrower form: ADR-026 amended, ADR-027 amended, ADRs 035–038 added.
 
 ## Project Vocabulary
 - **Collection**: Records the user physically owns
 - **Wishlist**: Records the user wants to acquire
-- **Recommendations**: Album suggestions — **deferred to v2**, see ADR-026/027
+- **Recommendations**: Album suggestions — **deferred to v2**, see ADR-027 (amended by ADR-036)
+- **Listening data**: What a member actually plays, from Spotify (ADR-035) or a Spotify data export (ADR-036). Feeds recommendations; never required to use the app
 
 ## Stated Requirements (from kickoff)
 1. Log/manage a vinyl collection ✅ v1
-2. Link Spotify liked songs (own profile or anyone's) ❌ **not achievable at zero cost — see ADR-026**
+2. Link Spotify liked songs (own profile or anyone's) ⚠️ **own profile only, household of ≤5 — see ADR-035.** "Anyone's" remains impossible (ADR-026 point 1)
 3. Recommend albums worth acquiring ⏸ deferred to v2, redesigned — see ADR-027
 4. Wishlist tracking ✅ v1
 
@@ -23,7 +25,7 @@ Architectural decision records and their rationale.
 - **~~ADR-002 (Spotify as pluggable taste source)~~** — Superseded by ADR-026. The reasoning was sound and the risk it hedged against (Development Mode's 25-user cap) was correctly identified. The hedge simply failed: the uncapped fallback path was itself removed.
 - **~~ADR-007 (Recommendation engine: gap-filling)~~** — Superseded by ADR-027.
 - **~~ADR-020 (Song → album clustering threshold)~~** — Superseded by ADR-027. Retained as design reference: the clustering logic was correct, it has no input.
-- **~~ADR-021 (First-run: 3 records, then Spotify)~~** — Amended by ADR-026. The 3-records-first prompt survives; the Spotify offer that followed it does not.
+- **~~ADR-021 (First-run: 3 records, then Spotify)~~** — Amended by ADR-026. The 3-records-first prompt survives. *Re-amended by ADR-035:* Spotify linking returns, but as an opt-in on the Members screen, never as a first-run step.
 - **~~ADR-022 (Threshold as percentage of tracklist)~~** — Superseded by ADR-027. Sound reasoning, no data source.
 - **~~ADR-023 (Suggested tray, never auto-add)~~** — Deferred with ADR-027. The principle — suggestions never silently enter the wishlist — carries forward to the v2 recommender unchanged.
 
@@ -125,15 +127,54 @@ Architectural decision records and their rationale.
 
 ---
 
+## New decisions (2026-12-13 — Spotify reinstated)
+
+- **ADR-035 (Spotify reinstated for the household) — amends ADR-026:** The owner already holds an active Spotify Premium subscription for personal listening. ADR-026's objection 2 — Premium as a recurring card-on-file cost — was correct as written, but the cost is **sunk, not incremental**: Spindex adds nothing to the bill. Objection 3 (5-user cap) does not bind a household app whose members are already few. Objection 1 (only owned/collaborative playlists) still holds and still rules out reading *anyone's* library.
+
+  *Decision:* reinstate Spotify for **household members' own libraries only**, via **Authorization Code with PKCE run entirely in the browser.**
+  - **No Worker, no secret.** PKCE needs only the public client ID, so calls go browser → `api.spotify.com` directly. This sidesteps the Worker's 50-subrequest ceiling that ADR-026 cited against the reduced batch/search limits.
+  - **Tokens stay on the device** (localStorage), never in Firestore. Only derived listening aggregates are written to Firestore (ADR-036's shape).
+  - **Scopes:** `user-library-read`, `user-top-read`. Nothing that writes to Spotify.
+  - **Members ≤ 5,** each added by hand to the Spotify Developer Dashboard allowlist.
+  - **Opt-in, per member, on the Members screen.** Never a first-run step (ADR-021).
+
+  *Risk accepted:* if the owner's Premium lapses, Spotify linking stops working. The app must degrade to "not linked" — collection, wishlist, and Discogs are unaffected. Spotify is an enhancement, never a dependency.
+
+  *Process rule (from the 2026-08 audit):* the endpoints this relies on (`/me/albums`, `/me/tracks`, `/me/top/{type}`) must be **verified live in Development Mode before acceptance criteria are written** — ticket T-17 is that spike. The v1.0 spec was internally consistent and externally wrong; this one will not be.
+
+  *Not reinstated:* public-playlist ingestion (T-10). Still impossible.
+
+- **ADR-036 (Spotify data export import) — amends ADR-027:** Any Spotify user — Premium or not, allowlisted or not — can request their own data at Spotify Account → Privacy → *Download your data*. The **Extended streaming history** file lists every play with track, artist, album, and milliseconds played.
+
+  *Decision:* Spindex accepts that file and **parses it in the browser.** Only an aggregate (top albums by listening time, capped) is written to Firestore. The raw file never leaves the device.
+  - **Zero external calls,** so zero rate limits, zero Worker cost, zero dependency on Developer Mode.
+  - **No file storage needed,** so the Blaze-only Firebase Storage restriction (ADR-024) does not apply.
+  - **Works for everyone,** including members who will never be on the 5-user allowlist.
+
+  *Why both ADR-035 and ADR-036:* they cover each other's gaps. The API is live but shallow (saved albums, recent top items). The export is deep — years of history — but manual and delivered in days to weeks. If Premium lapses, the export path still works.
+
+  *Consequence for ADR-027:* the v2 recommender gains a strong input. Its first output is the simplest one: **"You've played it for hours, but it isn't on your shelf."** Collection-derived clustering remains as the fallback for members with no listening data. ADR-023 (suggestions go to a tray, never straight into the wishlist) and ADR-014 (ownership badge rather than filtering) apply unchanged.
+
+- **ADR-037 ("Listen on Spotify" link):** Record detail carries a **Listen on Spotify** button linking to `open.spotify.com/search/{artist title}`. No API, no token, no rate limit; works for every member, linked or not. On phones with the Spotify app installed, the link hands off to the app. The use case is the record store: hear it before you buy it. A deep link to the exact album needs a Spotify album ID, which arrives with T-18 and replaces the search link where known.
+
+- **ADR-038 (Presentation is a requirement):** A collection app is looked at far more than it is typed into, so visual quality is in scope from T-03 onward, not deferred to a polish pass.
+  - **Generated sleeves.** Every manual entry — and every Discogs cover that fails to load (ADR-024) — gets deterministic generated sleeve art: two hues and a pattern hashed from artist + title, typeset with the names. Same record, same sleeve, on every device, with no stored file.
+  - **The disc is the owner.** Each sleeve has a vinyl disc behind it whose label takes the owning member's colour (ADR-013), and the disc slides out on hover and on the detail page.
+  - **Warm dark theme first,** light theme following the system setting. System font stacks only (a serif for display text, system sans for body): the offline app shell must make zero font requests.
+  - **Large collections:** off-screen sleeves use CSS `content-visibility: auto`, so the browser skips their layout and paint. This meets the T-03 500-record target without a virtualization library. If the real-cache benchmark (ADR-032) shows lag, a windowing library is the fallback.
+
+---
+
 ## Status
 **Spec v2.0 approved for build.** Milestone 1 (T-01A, T-01B, T-02 → T-05) is unaffected by every finding in this audit — a direct vindication of the shippable-milestones-first principle. The deferred work is the work that broke.
 
 ## Open Questions (deferred, not blocking)
 - Collection browse/sort/search UX at 500+ records, given the ADR-032 read-performance risk
-- Whether the ADR-027 collection-derived recommender produces a signal worth shipping
+- Whether the ADR-027 collection-derived recommender produces a signal worth shipping — *largely answered by ADR-036: listening data is the primary signal, collection clustering the fallback*
+- Which Spotify endpoints survive in Development Mode as of build time (T-17)
 - User-uploaded photos via Cloudflare R2 (ADR-024)
 
 ## Key learnings
-- **Zero-cost as a design filter held under pressure.** It correctly rejected Firebase Blaze, and it correctly rejected Spotify Premium when the same trade-off returned in disguise as a feature dependency.
+- **Zero-cost as a design filter held under pressure.** It correctly rejected Firebase Blaze, and it correctly rejected Spotify Premium when the same trade-off returned in disguise as a feature dependency. *Refinement (ADR-035):* the filter is about **incremental** cost. A subscription the owner already pays for their own use is not a new cost, as long as the feature degrades cleanly if it lapses.
 - **Verify third-party API assumptions before writing acceptance criteria.** Four tickets and seven ADRs were built on Spotify behaviour that had already changed, and on a Discogs price range that never existed. The specs were internally consistent and externally wrong.
 - **Seams earn their keep.** `PriceSource` absorbed a complete change in available data without touching call sites. `TasteSource` did not, because an interface is only a seam if something can implement it.

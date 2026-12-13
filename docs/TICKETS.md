@@ -11,7 +11,10 @@
 T-01A ─┬─ T-01B
        ├─ T-02 ─── T-03 ─┬─ T-04
        │                 ├─ T-05
-       │                 └─ T-09
+       │                 ├─ T-09
+       │                 ├─ T-16 ✅
+       │                 ├─ T-19 ──┐
+       │       T-17 ─── T-18 ──────┴─ T-20
        └─ T-06 ─── T-07 ─┬─ T-08
                          ├─ T-13
                          └─ T-15
@@ -19,7 +22,7 @@ T-01A ─┬─ T-01B
 
 **Milestone 1 — usable app, no external APIs:** T-01A, T-01B, T-02 → T-05. Ship this before touching T-06.
 **Milestone 2 — Discogs:** T-06 → T-08, T-09, T-13, T-15.
-**Milestone 3 — withdrawn.** See "Withdrawn tickets" at the end of this file.
+**Milestone 3 — Spotify, household only** (ADR-035–037): T-16 ✅, T-17 → T-18, T-19, then T-20. The original Milestone 3 tickets stay withdrawn — see the end of this file.
 
 ---
 
@@ -119,6 +122,8 @@ The core vertical slice. After this the app is genuinely useful with zero extern
 - [ ] Owner assignment defaults to the signed-in user's member
 - [ ] List renders 500 records without visible lag (virtualized)
 - [ ] Unit tests cover sort and filter logic
+
+**Built (2026-12-13):** `src/lib/records.ts` (schema, validation, sort/filter, stats — pure and unit-tested), `src/lib/recordsStore.ts` (Firestore + `useRecords`), pages `Collection`, `RecordDetail`, `RecordEditor`, and generated sleeve art (ADR-038). Writes are not awaited, so saving works offline. 500-record smoothness uses CSS `content-visibility` rather than a virtualization library; confirm it against the real cache in T-05. `year` is nullable (SPEC §3).
 
 **Context notes:** Denormalize `artist` and `title` onto the record — offline search cannot join. `genres` and `styles` are new reserved fields feeding the v2 recommender; create them null, do not populate in v1.
 
@@ -340,9 +345,97 @@ The Discogs API Terms mandate two notices. Missing them is grounds for API acces
 
 ---
 
+
+## T-16 · "Listen on Spotify" link ✅
+
+**Depends on:** T-03. **ADR-037.**
+
+Record detail has a **Listen on Spotify** button that opens `https://open.spotify.com/search/{artist title}` in a new tab.
+
+**Acceptance criteria**
+- [x] Button on record detail, styled distinctly from Edit and Delete
+- [x] URL built by a pure, unit-tested function; quotes stripped, query URL-encoded
+- [x] No API call, no token, works signed out of Spotify
+- [ ] When T-18 has resolved a Spotify album ID for the record, link to `open.spotify.com/album/{id}` instead
+
+---
+
+## T-17 · Spike: verify Spotify Development Mode endpoints
+
+**Depends on:** nothing. **Blocks:** T-18. **Timebox:** half a day.
+
+The 2026-08 audit's lesson: verify the API before writing acceptance criteria. This ticket produces facts, not code.
+
+**Scope**
+- Create the Spotify app in the Developer Dashboard (owner's Premium account), redirect URIs `https://bensonhpcheng.github.io/spindex/` and `http://127.0.0.1:5173/`
+- Add the owner to the user allowlist
+- With a PKCE token, call and record the actual response shape and any errors for: `GET /me`, `/me/albums`, `/me/tracks`, `/me/top/artists`, `/me/top/tracks`, `/search?type=album`
+- Record observed rate-limit behaviour (429 + `Retry-After`)
+
+**Output:** a short findings table in CONTEXT.md under ADR-035, and T-18's acceptance criteria rewritten to match reality.
+
+---
+
+## T-18 · Spotify link (PKCE, browser-only)
+
+**Depends on:** T-17, T-02. **Blocks:** T-20. **ADR-035.**
+
+**Scope**
+- "Link Spotify" per member on the Members screen; one Spotify account per member
+- Authorization Code with PKCE in the browser; `VITE_SPOTIFY_CLIENT_ID` as a public build variable (like the Firebase config). No client secret anywhere
+- Tokens in localStorage, keyed by member; refresh on expiry; "Unlink" clears them
+- Pull saved albums and top tracks → aggregate to albums → write `accounts/{accountId}/listening/{memberId}` (same shape as T-19, `source: 'spotify-api'`)
+- Resolve a Spotify album ID for owned records where the match is exact, for T-16's deep link
+
+**Acceptance criteria** (provisional — rewrite after T-17)
+- [ ] Link → consent → back in Spindex with the member shown as linked
+- [ ] No token or code ever written to Firestore
+- [ ] A 401/403 (Premium lapsed, not allowlisted) shows "Spotify unavailable" and hides Spotify surfaces; nothing else breaks
+- [ ] Hash router and the `?code=` redirect coexist (callback is handled before the router mounts)
+
+---
+
+## T-19 · Spotify streaming-history import
+
+**Depends on:** T-03. **Blocks:** T-20. **ADR-036.**
+
+**Scope**
+- Members screen → "Import Spotify history" for a member; accepts one or more `Streaming_History_Audio_*.json` files (extended history) and `StreamingHistory_music_*.json` (account data, fewer fields)
+- Parse in a Web Worker so a multi-year file doesn't freeze the UI
+- Aggregate per album: `{artist, album, msPlayed, plays, firstPlayed, lastPlayed, spotifyTrackUri?}`; ignore plays under 30 s and podcasts
+- Keep the top 500 albums by `msPlayed` (well under Firestore's 1 MiB document limit); write one document `accounts/{accountId}/listening/{memberId}` with `source: 'export'`, `importedAt`
+- Short how-to: where to request the export, and that extended history can take up to 30 days to arrive
+
+**Acceptance criteria**
+- [ ] The raw file is never uploaded anywhere: only the aggregate document is written
+- [ ] Re-import replaces the previous aggregate, it does not double-count
+- [ ] Parser unit-tested against both file formats, including malformed rows
+- [ ] One import costs at most a handful of Firestore writes, regardless of file size
+
+---
+
+## T-20 · "On repeat, not on your shelf"
+
+**Depends on:** T-18 or T-19 (either source suffices), T-09.
+
+The first recommender output, and the simplest. Joins a member's listening aggregate against the collection.
+
+**Scope**
+- A section on Home: albums the member has played most that nobody in the account owns, ranked by listening time, shown as generated sleeves
+- Each suggestion: "Add to wishlist", "I own this" (opens add form prefilled), "Dismiss" (persisted)
+- Albums another member owns show an "already in this account" badge rather than being hidden (ADR-014)
+- Matching uses `normalize()` + `sortableName()` from `records.ts` on artist and title
+
+**Acceptance criteria**
+- [ ] Nothing enters the wishlist without a tap (ADR-023)
+- [ ] Dismissals persist across devices
+- [ ] Works fully offline once the aggregate is cached
+
+---
+
 ## Withdrawn tickets
 
-**T-10 (Spotify public playlist ingestion), T-11 (nightly recommendation job), T-12 (Suggested tray), T-14 (Spotify OAuth) are withdrawn.** They are preserved here as rationale, not backlog.
+**T-10 (Spotify public playlist ingestion), T-11 (nightly recommendation job), T-12 (Suggested tray), T-14 (Spotify OAuth) are withdrawn.** *Update 2026-12-13:* T-14's goal returns as T-18 (household-only, PKCE, no Worker) and T-12's tray returns as T-20. T-10 stays withdrawn: public-playlist contents are still unavailable. They are preserved here as rationale, not backlog.
 
 Spotify's February 2026 Developer Mode restructure broke all four:
 

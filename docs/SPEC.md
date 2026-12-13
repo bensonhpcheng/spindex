@@ -11,13 +11,13 @@
 
 Spindex is a PWA for logging a physical record collection. Its primary job is answering *"what do I own?"* — including while standing in a record store with bad signal. A wishlist and Discogs-sourced valuation orbit that core.
 
-**Non-goals for v1:** recommendations, Spotify or any streaming integration, social features, marketplace transactions, pressing-level cataloging, barcode scanning, user-uploaded photos, LLM-generated content.
+**Non-goals for v1:** recommendations, reading *other people's* Spotify libraries, social features, marketplace transactions, pressing-level cataloging, barcode scanning, user-uploaded photos, LLM-generated content.
 
 ### Naming
 Project name **Spindex**. Vinyl-first, format-aware.
 
 ### Design constraint that governs everything
-**Zero cost. No card on file.** Every architectural choice below is downstream of this. Any proposal that requires a paid tier is out of scope by definition, not by preference. This constraint has already eliminated one entire feature area (see §9).
+**Zero cost. No card on file.** Every architectural choice below is downstream of this. Any proposal that requires a paid tier is out of scope by definition, not by preference. This constraint eliminated one entire feature area in August 2026 (see §9), which returned in narrower form in December 2026 once it was shown to add no incremental cost (§4.5, ADR-035). The test is **incremental** cost: a subscription the owner already pays for personally is not a new cost, provided the feature degrades cleanly if it lapses.
 
 ---
 
@@ -81,7 +81,7 @@ cache/prices/{discogsReleaseId}        ← global, TTL 6h (contractual, see §5)
 |---|---|---|
 | `artist` | string | denormalized for offline search |
 | `title` | string | |
-| `year` | number | |
+| `year` | number? | null when unknown — better than a guessed year |
 | `format` | enum | `vinyl` \| `cd` \| `cassette` — v1 writes `vinyl` |
 | `coverUrl` | string | Discogs-hosted URL, never a stored file. Treat as refetchable, not permanent (§4.6) |
 | `discogsReleaseId` | string? | null for manual entries |
@@ -128,12 +128,23 @@ Driving scenario: user is in a record store with one bar of signal, holding a re
 - **Promote-to-owned** is first-class: copies shared fields, prompts for condition / price paid / date, deletes the wishlist item, stamps `promotedFromWishlistAt`.
 
 ### 4.4 Recommendations — **deferred to v2**
-Not built in v1. The v1.0 design derived recommendations from Spotify taste data; that input is no longer obtainable at zero cost (§9).
+Not built in v1. The v1.0 design derived recommendations from Spotify taste data, which was cut in August 2026 (§9). *Amended December 2026:* listening data is available again via §4.5, so the v2 recommender's **primary input is listening data** and its first output is "played a lot, not on your shelf" (T-20). Collection-derived clustering (below) is the fallback for members with no listening data.
 
 **v2 direction (decided, not scheduled):** derive suggestions from the collection itself — cluster on artists, labels, genres, and styles already present, using Discogs metadata the app already fetches. No external taste source, no user linking step, works from the first record added. The `genres`/`styles` reserved fields exist to make this possible without re-fetching.
 
-### 4.5 Streaming integration — **removed**
-No Spotify. No streaming service in v1. See §9 and ADR-026.
+### 4.5 Spotify — **reinstated, household only** (ADR-035, 036, 037)
+Three independent pieces, each useful alone:
+
+| Piece | Needs | Gives | Ticket |
+|---|---|---|---|
+| **Listen on Spotify** link | nothing | Open the album in Spotify from record detail | T-16 ✅ |
+| **Spotify link** (PKCE, browser-only) | Owner's existing Premium; member on the Dashboard allowlist (≤5) | Saved albums, liked songs, top artists/tracks, refreshable | T-17, T-18 |
+| **Streaming-history import** | Nothing but the member's own Spotify data export | Years of plays per album, parsed on-device | T-19 |
+
+- **No Worker involvement.** PKCE needs no client secret; Spotify calls go browser → `api.spotify.com`. The import makes no network calls at all.
+- **Tokens never leave the device.** Firestore stores only aggregates: `accounts/{accountId}/listening/{memberId}` (shape in T-19).
+- **Degrades to absent.** If the link fails (Premium lapsed, token revoked, member not allowlisted), Spotify surfaces disappear and the rest of the app is untouched.
+- **Still impossible, still out:** reading any playlist or library the member does not own (§9 point 1).
 
 ### 4.6 Valuation
 - Displays Discogs **`lowest_price` and `num_for_sale`** as a single figure: *"From $12.50 · 8 for sale."*
@@ -238,6 +249,8 @@ No alternative streaming source is being adopted. Last.fm and ListenBrainz were 
 
 ---
 
+**Amended 2026-12-13 (ADR-035):** points 2 and 3 do not bind this project. The owner already pays for Premium personally, so the incremental cost is zero; and a household app has at most a handful of members. Point 1 still holds. Spotify returns for members' **own** libraries only — see §4.5.
+
 ## 10. Changes from v1.0
 
 | Area | v1.0 | v2.0 | Cause |
@@ -253,6 +266,8 @@ No alternative streaming source is being adopted. Last.fm and ListenBrainz were 
 | Offline API | `enableIndexedDbPersistence` | `persistentLocalCache` | Deprecated |
 | Worker limits | Subrequests only | + CPU, req/min, connections | Cloudflare docs |
 | T-01 | One ticket, 6 concerns | Split T-01A / T-01B | Single point of stall |
+| Spotify (Dec 2026) | Removed | Household-only: link + export import + listen link | Owner's Premium is a sunk cost (ADR-035) |
+| Presentation | Unspecified | Generated sleeves, design tokens (ADR-038) | Visual quality is a requirement |
 
 ## 11. Unresolved
 - Collection browse/sort/search UX at 500+ records, given the `persistentLocalCache` read-performance risk

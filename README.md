@@ -6,7 +6,7 @@ Its primary job is answering **"what do I own?"** — including while standing i
 
 ## Status
 
-Scaffold in progress (T-01A). See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
+Record tracking (T-03) and the Listen on Spotify link (T-16) are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
 
 ## Design constraint
 
@@ -23,7 +23,7 @@ Scaffold in progress (T-01A). See [`docs/TICKETS.md`](docs/TICKETS.md) for the b
 
 Cloudflare Workers exist in this stack specifically because Firebase's free tier blocks outbound network calls, which the Discogs integration requires.
 
-This constraint has already removed one entire feature area. Spotify integration was cut in August 2026 after Spotify began requiring a Premium subscription for Developer Mode API access — see [`docs/SPEC.md`](docs/SPEC.md) §9.
+Spotify was cut in August 2026 when Developer Mode began requiring Premium. It returned in December 2026 in a household-only form: the owner already pays for Premium, so the incremental cost is zero. It covers a Listen on Spotify link, a browser-only PKCE link to members' own libraries, and an on-device import of Spotify's data export. See [`docs/SPEC.md`](docs/SPEC.md) §4.5 and ADR-035–038.
 
 ## Development
 
@@ -47,7 +47,7 @@ Copy `.env.example` to `.env` and fill in the Firebase web config (docs/SETUP.md
 
 1. **Usable app, no external APIs** (T-01A, T-01B, T-02 → T-05) — manual entry, collection browse, offline duplicate check. Genuinely useful standalone; ship before anything else.
 2. **Discogs** (T-06 → T-08, T-09, T-13, T-15) — search-based entry, wishlist, price display, attribution compliance.
-3. **Recommendations** — deferred to v2, redesigned to derive from the collection itself rather than a streaming service.
+3. **Spotify, household only** (T-16 ✅, T-17 → T-18, T-19, T-20) — listen link, linked libraries, history import, and "on repeat, not on your shelf".
 
 ## Attribution
 
