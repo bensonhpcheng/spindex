@@ -24,6 +24,25 @@ T-01A ─┬─ T-01B
 **Milestone 2 — Discogs:** T-06 → T-08, T-09, T-13, T-15.
 **Milestone 3 — Spotify, household only** (ADR-035–037): T-16 ✅, T-17 → T-18, T-19, then T-20. The original Milestone 3 tickets stay withdrawn — see the end of this file.
 
+
+## Build order (revised 2026-12-13, single user — ADR-039)
+
+Ordered by personal value, not by original milestone. ✅ = done.
+
+| # | Ticket | Job it serves | Why now | Needs from you |
+|---|---|---|---|---|
+| ✅ | T-01A, T-02, T-03, T-16 | Track records, presentation | — | — |
+| 1 | **T-01B** PWA install + offline shell | Do I own this? | The app shell needs signal to load right now. Install it to the home screen like an app | — |
+| 2 | **T-05** Offline check + duplicate warning | Do I own this? | Core scenario. Warns before you add something you already own | — |
+| 3 | **T-19** Streaming-history import | What to buy next | Built and ready by the time the export arrives | Spotify export (requested 2026-12-13) |
+| 4 | **T-17 → T-18** Spotify link | Feeds T-20, T-21 | Live data to complement the export | Create the Spotify developer app (~10 min) |
+| 5 | **T-21** Add by Spotify search | Getting records in, presentation | Real covers and years in one tap, no Worker | — |
+| 6 | **T-20** On repeat, not on shelf / On shelf, never played | What to buy next, rediscover | The payoff | — |
+| 7 | T-04 condition, T-09 wishlist | Buying | Useful once buying decisions come from T-20 | — |
+| 8 | T-06 → T-08, T-13, T-15 Discogs | What is it worth? | Optional. Only for prices and pressings | Discogs + Cloudflare accounts |
+
+The milestone groupings below are kept for history; this table is the order to build in.
+
 ---
 
 ## T-01A · App scaffold
@@ -371,6 +390,7 @@ The 2026-08 audit's lesson: verify the API before writing acceptance criteria. T
 - Add the owner to the user allowlist
 - With a PKCE token, call and record the actual response shape and any errors for: `GET /me`, `/me/albums`, `/me/tracks`, `/me/top/artists`, `/me/top/tracks`, `/search?type=album`
 - Record observed rate-limit behaviour (429 + `Retry-After`)
+- Read Spotify's current Developer Terms on displaying album art and metadata, for T-21
 
 **Output:** a short findings table in CONTEXT.md under ADR-035, and T-18's acceptance criteria rewritten to match reality.
 
@@ -421,6 +441,7 @@ The 2026-08 audit's lesson: verify the API before writing acceptance criteria. T
 The first recommender output, and the simplest. Joins a member's listening aggregate against the collection.
 
 **Scope**
+- **Mirror view (ADR-039): "On the shelf, never played"** — owned records with little or no listening time, to rediscover or sell
 - A section on Home: albums the member has played most that nobody in the account owns, ranked by listening time, shown as generated sleeves
 - Each suggestion: "Add to wishlist", "I own this" (opens add form prefilled), "Dismiss" (persisted)
 - Albums another member owns show an "already in this account" badge rather than being hidden (ADR-014)
@@ -430,6 +451,27 @@ The first recommender output, and the simplest. Joins a member's listening aggre
 - [ ] Nothing enters the wishlist without a tap (ADR-023)
 - [ ] Dismissals persist across devices
 - [ ] Works fully offline once the aggregate is cached
+
+---
+
+## T-21 · Add a record by Spotify search
+
+**Depends on:** T-18. **ADR-039.**
+
+The fast path for getting a collection in. Search Spotify, tap the album, confirm, done.
+
+**Scope**
+- On the add screen, a search box above the manual form: query `GET /search?type=album` (limit 10 per Spotify's 2026 cap) straight from the browser with the T-18 token
+- Results show cover, artist, title and year; tapping one fills the form: artist, title, year, `coverUrl` (Spotify image URL), `spotifyAlbumId` (new nullable field)
+- The manual form stays one tap away, and is the automatic fallback offline or when Spotify is not linked
+- Duplicate warning (T-05) runs on the selected album before saving
+- Record detail: the T-16 button deep-links to `open.spotify.com/album/{spotifyAlbumId}` when known
+
+**Acceptance criteria**
+- [ ] Search → tap → save takes under 10 seconds for a record Spotify carries
+- [ ] Works with Spotify unlinked (manual form only, no errors)
+- [ ] Cover images fall back to generated sleeves if the URL fails (ADR-024, ADR-038)
+- [ ] T-17 confirms Spotify's Developer Terms allow showing album art and metadata in a personal Development Mode app, with attribution and a link back to Spotify
 
 ---
 

@@ -45,6 +45,9 @@ export default function Collection() {
     [records, query, sort],
   )
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
+  // ADR-039: owner chips only mean something once there is more than one member.
+  const ownerOf = (r: CollectionRecord) =>
+    members.length > 1 ? memberById.get(r.ownerMemberId) : undefined
 
   if (loading) return <ShelfSkeleton />
   if (error) return <p className="error">{error}</p>
@@ -112,13 +115,13 @@ export default function Collection() {
       {view === 'grid' ? (
         <ul className="shelf-grid">
           {visible.map((r) => (
-            <GridItem key={r.id} record={r} owner={memberById.get(r.ownerMemberId)} />
+            <GridItem key={r.id} record={r} owner={ownerOf(r)} />
           ))}
         </ul>
       ) : (
         <ul className="shelf-list">
           {visible.map((r) => (
-            <ListItem key={r.id} record={r} owner={memberById.get(r.ownerMemberId)} />
+            <ListItem key={r.id} record={r} owner={ownerOf(r)} />
           ))}
         </ul>
       )}

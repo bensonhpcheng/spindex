@@ -78,25 +78,28 @@ export default function RecordForm({
           />
         </Field>
 
-        <fieldset className="field">
-          <legend className="field-label">Owner</legend>
-          <div className="owner-picker">
-            {members.map((m) => (
-              <label key={m.id} className="owner-option">
-                <input
-                  type="radio"
-                  name="owner"
-                  value={m.id}
-                  checked={values.ownerMemberId === m.id}
-                  onChange={() => set('ownerMemberId')(m.id)}
-                />
-                <span className="chip" style={{ background: m.color }} aria-hidden="true" />
-                {m.name}
-              </label>
-            ))}
-          </div>
-          {errors.ownerMemberId && <p className="field-error">{errors.ownerMemberId}</p>}
-        </fieldset>
+        {/* ADR-039: single user — the owner picker appears only once there is a household. */}
+        {members.length > 1 && (
+          <fieldset className="field">
+            <legend className="field-label">Owner</legend>
+            <div className="owner-picker">
+              {members.map((m) => (
+                <label key={m.id} className="owner-option">
+                  <input
+                    type="radio"
+                    name="owner"
+                    value={m.id}
+                    checked={values.ownerMemberId === m.id}
+                    onChange={() => set('ownerMemberId')(m.id)}
+                  />
+                  <span className="chip" style={{ background: m.color }} aria-hidden="true" />
+                  {m.name}
+                </label>
+              ))}
+            </div>
+            {errors.ownerMemberId && <p className="field-error">{errors.ownerMemberId}</p>}
+          </fieldset>
+        )}
 
         <Field label="Notes" hint="Optional" error={errors.notes}>
           <textarea

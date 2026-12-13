@@ -6,6 +6,8 @@ Its primary job is answering **"what do I own?"** — including while standing i
 
 ## Status
 
+**Live:** https://bensonhpcheng.github.io/spindex/ (deploys on every push to `main`).
+
 Record tracking (T-03) and the Listen on Spotify link (T-16) are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
 
 ## Design constraint
@@ -44,6 +46,10 @@ Copy `.env.example` to `.env` and fill in the Firebase web config (docs/SETUP.md
 - [`docs/SETUP.md`](docs/SETUP.md) — step-by-step account, console, and CLI setup
 
 ## Milestones
+
+**Build order (single user, ADR-039):** PWA install + offline → "Do I own this?" check → Spotify history import → Spotify link → add by Spotify search → "on repeat, not on your shelf". Discogs prices come last and are optional. The full table is in [`docs/TICKETS.md`](docs/TICKETS.md).
+
+Original milestones (history):
 
 1. **Usable app, no external APIs** (T-01A, T-01B, T-02 → T-05) — manual entry, collection browse, offline duplicate check. Genuinely useful standalone; ship before anything else.
 2. **Discogs** (T-06 → T-08, T-09, T-13, T-15) — search-based entry, wishlist, price display, attribution compliance.

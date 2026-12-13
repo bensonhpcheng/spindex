@@ -3,7 +3,7 @@
 Architectural decision records and their rationale.
 
 **Revision:** 2026-08-05. ADRs 001, 002, 007, 016, 018, 019, 020, 021, 022, 023, 024, 025 amended or superseded following an external API audit. ADRs 026–033 added.
-**Revision:** 2026-12-13. Spotify reinstated in a narrower form: ADR-026 amended, ADR-027 amended, ADRs 035–038 added.
+**Revision:** 2026-12-13. Spotify reinstated in a narrower form: ADR-026 amended, ADR-027 amended, ADRs 035–038 added. ADR-039 re-scopes the app to a single user and reorders the build by personal value.
 
 ## Project Vocabulary
 - **Collection**: Records the user physically owns
@@ -162,6 +162,30 @@ Architectural decision records and their rationale.
   - **The disc is the owner.** Each sleeve has a vinyl disc behind it whose label takes the owning member's colour (ADR-013), and the disc slides out on hover and on the detail page.
   - **Warm dark theme first,** light theme following the system setting. System font stacks only (a serif for display text, system sans for body): the offline app shell must make zero font requests.
   - **Large collections:** off-screen sleeves use CSS `content-visibility: auto`, so the browser skips their layout and paint. This meets the T-03 500-record target without a virtualization library. If the real-cache benchmark (ADR-032) shows lag, a windowing library is the fallback.
+
+- **ADR-039 (Spindex is a personal app):** Spindex has exactly one user, its owner. The household design (ADR-013) was a hedge for a use that does not exist. This changes priorities, not the schema.
+
+  *What one user changes:*
+  | Area | Household assumption | Single user |
+  |---|---|---|
+  | Members | Core concept, shown everywhere | **Kept in the schema, hidden in the UI** while there is one member. Owner picker, owner chips and per-member share appear only once a second member exists. Nothing is deleted, so the household path costs nothing to keep |
+  | Spotify 5-user cap | A constraint | Irrelevant |
+  | Spotify Premium risk | Breaks features for others | Affects only the person who chose to let it lapse |
+  | Recommendation scope (ADR-014) | Per member, with ownership badges | One person's listening against one shelf |
+  | Members screen | Household management | Becomes **Settings**: Spotify link, history import, then household labels last (T-18/T-19) |
+
+  *The jobs, ranked by how often they happen:*
+  1. **"Do I own this?"** — in a record store, on a phone, often offline. Weekly. *Must be instant and must work offline.*
+  2. **Getting records in.** Front-loaded: hundreds at the start, then one or two per trip. Typing every one by hand is the biggest risk of abandoning the app.
+  3. **"What should I buy next?"** — answered by listening data: albums played for hours but not owned.
+  4. **Enjoying the shelf** — browsing, rediscovering, stats. This is why presentation matters (ADR-038).
+  5. **"What is it worth?"** — occasional curiosity, not a weekly need.
+
+  *Consequence: build order changes.*
+  - **PWA install + offline (T-01B, T-05) move to the front.** Job 1 is the core scenario and does not work yet: without a service worker, the app shell needs signal to load.
+  - **Spotify search as the add path (T-21) moves ahead of Discogs.** Once T-18 has a token, searching Spotify gives real cover art, the exact year and an album ID in one tap, straight from the browser. That fixes job 2, makes the shelf look like the real records (job 4), and needs no Worker. Discogs search (T-08) stays for pressings and for albums Spotify does not carry.
+  - **Discogs (T-06/T-07/T-13/T-15) becomes optional,** needed only for prices (job 5) and pressing-level detail. Most of the Worker complexity in this spec exists for the least frequent job.
+  - **T-20 gains its mirror image:** "on the shelf, never played" — records owned but absent from the listening history, to rediscover or sell.
 
 ---
 

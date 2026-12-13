@@ -9,7 +9,7 @@
 
 ## 1. Product Definition
 
-Spindex is a PWA for logging a physical record collection. Its primary job is answering *"what do I own?"* — including while standing in a record store with bad signal. A wishlist and Discogs-sourced valuation orbit that core.
+Spindex is a **personal** PWA for logging the owner's physical record collection (ADR-039: one user; household members are schema-only until needed). Its primary job is answering *"what do I own?"* — including while standing in a record store with bad signal. A wishlist and Discogs-sourced valuation orbit that core.
 
 **Non-goals for v1:** recommendations, reading *other people's* Spotify libraries, social features, marketplace transactions, pressing-level cataloging, barcode scanning, user-uploaded photos, LLM-generated content.
 

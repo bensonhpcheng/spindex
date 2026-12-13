@@ -68,22 +68,30 @@ export default function RecordDetail() {
               <dt>Year</dt>
               <dd>{record.year ?? 'Unknown'}</dd>
             </div>
-            <div>
-              <dt>Owner</dt>
-              <dd>
-                {owner ? (
-                  <span className="owner-tag">
-                    <span className="chip" style={{ background: owner.color }} aria-hidden="true" />
-                    {owner.name}
-                  </span>
-                ) : (
-                  'Unknown'
-                )}
-              </dd>
-            </div>
+            {members.length > 1 && (
+              <div>
+                <dt>Owner</dt>
+                <dd>
+                  {owner ? (
+                    <span className="owner-tag">
+                      <span
+                        className="chip"
+                        style={{ background: owner.color }}
+                        aria-hidden="true"
+                      />
+                      {owner.name}
+                    </span>
+                  ) : (
+                    'Unknown'
+                  )}
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Added</dt>
-              <dd>{record.createdAt ? dateFormat.format(record.createdAt.toDate()) : 'Just now'}</dd>
+              <dd>
+                {record.createdAt ? dateFormat.format(record.createdAt.toDate()) : 'Just now'}
+              </dd>
             </div>
           </dl>
 
