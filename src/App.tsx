@@ -9,6 +9,8 @@ import RecordEditor from './pages/RecordEditor'
 import Import from './pages/Import'
 import Covers from './pages/Covers'
 import StatusBanner from './components/StatusBanner'
+import SyncNotice from './components/SyncNotice'
+import BackupNudge from './components/BackupNudge'
 import { Logo } from './components/Icon'
 
 export default function App() {
@@ -38,6 +40,8 @@ export default function App() {
       </header>
 
       {user && <StatusBanner />}
+      {user && <SyncNotice />}
+      {user && !loading && <BackupNudge />}
 
       <main>
         {loading ? (
@@ -60,8 +64,8 @@ export default function App() {
 
       <footer>
         <small>
-          This application uses Discogs&rsquo; API but is not affiliated with, sponsored or endorsed
-          by Discogs. &lsquo;Discogs&rsquo; is a trademark of Zink Media, LLC.
+          Album search and covers from Apple Music and the Cover Art Archive (MusicBrainz).
+          Spindex is not affiliated with either.
         </small>
       </footer>
     </div>

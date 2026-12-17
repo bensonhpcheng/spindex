@@ -1252,6 +1252,22 @@ label.field .field-label {
   color: var(--danger);
 }
 
+.status-nudge {
+  flex-wrap: wrap;
+  border-radius: 1rem;
+  color: var(--text);
+}
+
+.banner-action {
+  margin-left: auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.banner-action + .banner-action {
+  margin-left: 0;
+}
+
 .status-dot {
   width: 0.55rem;
   height: 0.55rem;

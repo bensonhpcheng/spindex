@@ -16,7 +16,7 @@ import EmptyShelf from '../components/EmptyShelf'
 export default function Home() {
   const { user } = useAuth()
   const accountId = user ? accountIdFor(user) : null
-  const { records, loading } = useRecords(accountId)
+  const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
   const [query, setQuery] = useState('')
 

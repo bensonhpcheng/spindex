@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { createContext, createElement, useContext, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   deleteDoc,
   doc,
@@ -11,6 +12,9 @@ import {
 import { db } from './firebase'
 import { recordsRef } from './accounts'
 import { buildNewRecord, buildRecordUpdate } from './records'
+import { reportSyncError } from './syncErrors'
+import { useAuth } from './AuthContext'
+import { accountIdFor } from './accounts'
 import type { CollectionRecord, ImportExtras, RecordInput } from './records'
 
 /*
@@ -22,7 +26,8 @@ import type { CollectionRecord, ImportExtras, RecordInput } from './records'
  */
 
 function report(action: string) {
-  return (err: unknown) => console.error(`Spindex: could not ${action}`, err)
+  return (err: unknown) =>
+    reportSyncError(`Couldn’t ${action}. It was not saved — please try again.`, err)
 }
 
 /** Returns the new record's ID synchronously so the UI can navigate to it. */
@@ -82,12 +87,17 @@ interface RecordsState {
   error: string | null
 }
 
+const RecordsContext = createContext<RecordsState | null>(null)
+
 /**
- * The whole collection, live. One listener; sort and filter happen in memory
- * so they cost zero Firestore reads and work offline. At 500 records this is
- * one initial read per record per device, then only changes.
+ * The whole collection, live. One listener for the whole app, shared by every
+ * page: navigating no longer drops and re-opens it, so pages never flash empty
+ * and Import always compares against the loaded collection. Sort and filter
+ * happen in memory, so they cost zero Firestore reads and work offline.
  */
-export function useRecords(accountId: string | null): RecordsState {
+export function RecordsProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const accountId = user ? accountIdFor(user) : null
   const [state, setState] = useState<RecordsState>({ records: [], loading: true, error: null })
 
   useEffect(() => {
@@ -95,6 +105,7 @@ export function useRecords(accountId: string | null): RecordsState {
       setState({ records: [], loading: false, error: null })
       return
     }
+    setState({ records: [], loading: true, error: null })
     return onSnapshot(
       recordsRef(accountId),
       // Pending writes report createdAt as null instead of a placeholder.
@@ -110,5 +121,11 @@ export function useRecords(accountId: string | null): RecordsState {
     )
   }, [accountId])
 
-  return state
+  return createElement(RecordsContext.Provider, { value: state }, children)
+}
+
+export function useRecords(): RecordsState {
+  const ctx = useContext(RecordsContext)
+  if (!ctx) throw new Error('useRecords must be used inside a RecordsProvider')
+  return ctx
 }

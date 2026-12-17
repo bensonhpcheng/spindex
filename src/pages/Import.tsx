@@ -14,7 +14,7 @@ export default function Import() {
   const { user } = useAuth()
   const accountId = user ? accountIdFor(user) : null
   const { members } = useMembers(accountId)
-  const { records } = useRecords(accountId)
+  const { records, loading: recordsLoading } = useRecords()
   const navigate = useNavigate()
 
   const [text, setText] = useState('')
@@ -31,7 +31,8 @@ export default function Import() {
     [text, members, defaultMemberId],
   )
 
-  if (!accountId) return null
+  // Wait for the collection, or re-imported rows would not be flagged as owned.
+  if (!accountId || recordsLoading) return null
   const rows = parsed?.rows ?? []
   const ownerOf = (line: number, suggested: string) => ownerOverride[line] ?? suggested
   const included = (line: number, duplicate: boolean, ok: boolean) =>

@@ -25,7 +25,7 @@ const GAP_MS = 3200
 export default function Covers() {
   const { user } = useAuth()
   const accountId = user ? accountIdFor(user) : null
-  const { records, loading } = useRecords(accountId)
+  const { records, loading } = useRecords()
   const online = useOnline()
 
   const [running, setRunning] = useState(false)

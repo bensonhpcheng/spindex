@@ -20,30 +20,93 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == accountId;
     }
 
+    // ── Shape and size limits ───────────────────────────────────────────────
+    // Anyone with the public link gets a silent (anonymous) account, so these
+    // keep a script from filling the free daily quota with junk. They mirror
+    // the app's own limits (records.ts, types.ts), with headroom.
+    function str(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function optStr(d, k, max) {
+      return !(k in d) || d[k] == null || str(d[k], max);
+    }
+    function optTime(d, k) {
+      return !(k in d) || d[k] == null || d[k] is timestamp;
+    }
+    function optGrade(d, k) {
+      return !(k in d) || d[k] == null || d[k] in ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'P'];
+    }
+    function optList(d, k, maxItems) {
+      return !(k in d) || d[k] == null || (d[k] is list && d[k].size() <= maxItems);
+    }
+
+    function validRecord(d) {
+      return d.keys().hasOnly([
+               'artist', 'title', 'year', 'format', 'coverUrl', 'ownerMemberId', 'notes',
+               'condition', 'conditionMedia', 'pricePaid', 'purchaseDate',
+               'promotedFromWishlistAt', 'discogsReleaseId', 'conditionSleeve',
+               'userPhotoUrls', 'label', 'catalogNo', 'matrix', 'genres', 'styles',
+               'createdAt', 'updatedAt'])
+          && str(d.artist, 200) && d.artist.size() > 0
+          && str(d.title, 200) && d.title.size() > 0
+          && str(d.ownerMemberId, 128)
+          && (!('year' in d) || d.year == null || (d.year is int && d.year >= 1800 && d.year <= 2200))
+          && (!('format' in d) || d.format in ['vinyl', 'cd', 'cassette'])
+          && (!('pricePaid' in d) || d.pricePaid == null || d.pricePaid is number)
+          && optStr(d, 'coverUrl', 2048) && optStr(d, 'notes', 2000)
+          && optStr(d, 'discogsReleaseId', 32) && optStr(d, 'label', 300)
+          && optStr(d, 'catalogNo', 100) && optStr(d, 'matrix', 300)
+          && optGrade(d, 'condition') && optGrade(d, 'conditionMedia') && optGrade(d, 'conditionSleeve')
+          && optList(d, 'genres', 20) && optList(d, 'styles', 20) && optList(d, 'userPhotoUrls', 20)
+          && optTime(d, 'purchaseDate') && optTime(d, 'promotedFromWishlistAt')
+          && optTime(d, 'createdAt') && optTime(d, 'updatedAt');
+    }
+
+    function validMember(d) {
+      return d.keys().hasOnly(['name', 'color', 'authUid', 'createdAt'])
+          && str(d.name, 40) && d.name.size() > 0
+          && str(d.color, 32)
+          && optStr(d, 'authUid', 128)
+          && optTime(d, 'createdAt');
+    }
+
+    function validWishlistItem(d) {
+      return d.size() <= 30
+          && optStr(d, 'artist', 200) && optStr(d, 'title', 200) && optStr(d, 'notes', 2000);
+    }
+
     match /accounts/{accountId} {
       allow read: if ownsAccount(accountId);
 
       // ownerAuthUid must match the caller and can never be reassigned,
       // otherwise an account could be handed to another uid by update.
       allow create: if ownsAccount(accountId)
-                    && request.resource.data.ownerAuthUid == request.auth.uid;
+                    && request.resource.data.ownerAuthUid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['name', 'ownerAuthUid', 'createdAt'])
+                    && str(request.resource.data.name, 100);
       allow update: if ownsAccount(accountId)
-                    && request.resource.data.ownerAuthUid == resource.data.ownerAuthUid;
+                    && request.resource.data.ownerAuthUid == resource.data.ownerAuthUid
+                    && request.resource.data.keys().hasOnly(['name', 'ownerAuthUid', 'createdAt'])
+                    && str(request.resource.data.name, 100);
 
       // Account deletion would orphan every subcollection document beneath it.
       // Firestore does not cascade. Not offered in v1.
       allow delete: if false;
 
       match /members/{memberId} {
-        allow read, write: if ownsAccount(accountId);
+        allow read, delete: if ownsAccount(accountId);
+        allow create, update: if ownsAccount(accountId) && validMember(request.resource.data);
       }
 
       match /records/{recordId} {
-        allow read, write: if ownsAccount(accountId);
+        allow read, delete: if ownsAccount(accountId);
+        allow create, update: if ownsAccount(accountId) && validRecord(request.resource.data);
       }
 
       match /wishlist/{wishlistItemId} {
-        allow read, write: if ownsAccount(accountId);
+        allow read, delete: if ownsAccount(accountId);
+        allow create, update: if ownsAccount(accountId)
+                              && validWishlistItem(request.resource.data);
       }
     }
 

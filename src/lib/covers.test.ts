@@ -101,12 +101,31 @@ describe('findCover', () => {
             ],
           }),
     )
-    const hit = await findCover('Robin Trower', 'Bridge of Sighs', f as unknown as typeof fetch)
+    const hit = await findCover(
+      'Robin Trower',
+      'Bridge of Sighs',
+      f as unknown as typeof fetch,
+      async () => true,
+    )
     expect(hit).toMatchObject({
       source: 'musicbrainz',
       year: 1974,
       coverUrl: 'https://coverartarchive.org/release-group/abc/front-500',
     })
+  })
+
+  it('does not offer a Cover Art Archive link that fails to load', async () => {
+    const f = vi.fn((url: string) =>
+      url.includes('itunes')
+        ? json({ results: [] })
+        : json({
+            'release-groups': [
+              { id: 'noart', title: 'Rare LP', 'artist-credit': [{ name: 'Obscure Band' }] },
+            ],
+          }),
+    )
+    const hit = await findCover('Obscure Band', 'Rare LP', f as unknown as typeof fetch, async () => false)
+    expect(hit).toBeNull()
   })
 
   it('returns null rather than throwing when both sources fail', async () => {
