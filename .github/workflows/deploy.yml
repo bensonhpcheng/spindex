@@ -51,7 +51,16 @@ jobs:
           exit $missing
 
       - run: npm test
-      # Rules tests (emulator) are not gated in CI yet — run `npm run test:rules` locally.
+
+      # The rules are the only lock on the data, so test them before every
+      # deploy. The Firestore emulator needs Java; a demo- project ID keeps it
+      # fully offline (no Firebase login, no cost).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm run test:rules
+
       - run: npm run build
 
       - uses: actions/configure-pages@v5

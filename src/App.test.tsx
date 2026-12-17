@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { HashRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { reportSyncError } from './lib/syncErrors'
 
 // Firebase is mocked wholesale: the smoke test must not need real credentials,
 // a network connection, or IndexedDB.
@@ -14,7 +15,7 @@ vi.mock('./lib/firebase', () => ({
 
 const authState = vi.hoisted(() => ({
   current: {
-    user: null as { uid: string; displayName: string | null } | null,
+    user: null as { uid: string; displayName: string | null; isAnonymous?: boolean } | null,
     loading: false,
     error: null as string | null,
     signInWithGoogle: vi.fn(),
@@ -30,8 +31,20 @@ vi.mock('./lib/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 
+const recordsState = vi.hoisted(() => ({ records: [] as object[] }))
+const three = () =>
+  ['1', '2', '3'].map((id) => ({
+    id,
+    artist: `Artist ${id}`,
+    title: `Title ${id}`,
+    year: null,
+    coverUrl: null,
+    ownerMemberId: 'm1',
+    createdAt: null,
+  }))
+
 vi.mock('./lib/recordsStore', () => ({
-  useRecords: () => ({ records: [], loading: false, error: null }),
+  useRecords: () => ({ records: recordsState.records, loading: false, error: null }),
   addRecord: vi.fn(),
   updateRecord: vi.fn(),
   deleteRecord: vi.fn(),
@@ -53,11 +66,13 @@ describe('App shell', () => {
   beforeEach(() => {
     authState.current.user = null
     authState.current.loading = false
+    recordsState.records = []
+    localStorage.clear()
   })
 
-  it('always renders the Discogs trademark notice', () => {
+  it('credits the sources it actually uses', () => {
     renderApp()
-    expect(screen.getByText(/trademark of Zink Media/i)).toBeInTheDocument()
+    expect(screen.getByText(/Apple Music and the Cover Art Archive/i)).toBeInTheDocument()
   })
 
   it('shows the sign-in screen when signed out', () => {
@@ -80,5 +95,30 @@ describe('App shell', () => {
     authState.current.loading = true
     renderApp()
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('nudges a silent account to back up once it has a few records', () => {
+    authState.current.user = { uid: 'anon', displayName: null, isAnonymous: true }
+    recordsState.records = three()
+    renderApp()
+    expect(screen.getByText(/only on this device/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+    expect(screen.queryByText(/only on this device/i)).not.toBeInTheDocument()
+  })
+
+  it('does not nudge a Google-backed account', () => {
+    authState.current.user = { uid: 'g', displayName: 'Alice', isAnonymous: false }
+    recordsState.records = three()
+    renderApp()
+    expect(screen.queryByText(/only on this device/i)).not.toBeInTheDocument()
+  })
+
+  it('shows a refused save instead of hiding it', () => {
+    authState.current.user = { uid: 'alice-uid', displayName: 'Alice' }
+    renderApp()
+    act(() => reportSyncError('Couldn’t save the record.'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t save the record.')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

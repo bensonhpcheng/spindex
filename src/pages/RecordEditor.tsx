@@ -13,7 +13,7 @@ export default function RecordEditor() {
   const { user } = useAuth()
   const accountId = user ? accountIdFor(user) : null
   const { members, loading: membersLoading } = useMembers(accountId)
-  const { records, loading: recordsLoading } = useRecords(accountId)
+  const { records, loading: recordsLoading } = useRecords()
 
   if (!accountId || membersLoading || (id && recordsLoading)) return null
 

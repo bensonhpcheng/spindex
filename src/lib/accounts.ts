@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromCache,
   limit,
   query,
   serverTimestamp,
@@ -11,9 +12,12 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore'
+import type { CollectionReference, DocumentData } from 'firebase/firestore'
 import type { User } from 'firebase/auth'
 import { db } from './firebase'
+import { reportSyncError } from './syncErrors'
 import { MEMBER_COLORS, defaultMemberName, nextMemberColor } from './types'
+import { matchKey } from './records'
 
 /**
  * v1 runs one auth user per account, so the account document ID *is* the uid.
@@ -139,4 +143,64 @@ export async function deleteMember(
   if (!owned.empty) throw new MemberInUseError(memberName)
 
   await deleteDoc(doc(membersRef(accountId), memberId))
+}
+
+/**
+ * ADR-042 second-device path. Before switching from this device's silent
+ * account to an existing Google collection, copy this device's records across
+ * so nothing is left behind. Read from the local cache (works with one bar),
+ * mapping owner labels by name and falling back to the target's first label.
+ */
+export interface LocalRecord {
+  data: DocumentData
+  ownerName: string
+}
+
+export async function snapshotLocalCollection(accountId: string): Promise<LocalRecord[]> {
+  const read = (ref: CollectionReference) => getDocsFromCache(ref).catch(() => getDocs(ref))
+  const [records, members] = await Promise.all([
+    read(recordsRef(accountId)),
+    read(membersRef(accountId)),
+  ])
+  const memberName = new Map(members.docs.map((d) => [d.id, String(d.get('name') ?? '')]))
+  return records.docs.map((d) => ({
+    data: d.data(),
+    ownerName: memberName.get(d.get('ownerMemberId')) ?? '',
+  }))
+}
+
+export async function copyIntoAccount(
+  accountId: string,
+  items: LocalRecord[],
+): Promise<number> {
+  if (items.length === 0) return 0
+  // Skip records the collection already has (e.g. the same sheet imported on
+  // both devices), so switching never doubles the shelf.
+  const existing = await getDocs(recordsRef(accountId))
+  const owned = new Set(
+    existing.docs.map((d) => `${matchKey(d.get('artist') ?? '')}\u0000${matchKey(d.get('title') ?? '')}`),
+  )
+  items = items.filter(
+    ({ data }) => !owned.has(`${matchKey(data.artist ?? '')}\u0000${matchKey(data.title ?? '')}`),
+  )
+  if (items.length === 0) return 0
+  const target = await getDocs(membersRef(accountId))
+  const byName = new Map(target.docs.map((d) => [String(d.get('name')).toLowerCase(), d.id]))
+  const fallback = target.docs[0]?.id ?? ''
+  for (let start = 0; start < items.length; start += 450) {
+    const batch = writeBatch(db)
+    for (const { data, ownerName } of items.slice(start, start + 450)) {
+      batch.set(doc(recordsRef(accountId)), {
+        ...data,
+        ownerMemberId: byName.get(ownerName.toLowerCase()) ?? fallback,
+        updatedAt: serverTimestamp(),
+      })
+    }
+    void batch
+      .commit()
+      .catch((err) =>
+        reportSyncError('Some records from this device could not be copied. Please try again.', err),
+      )
+  }
+  return items.length
 }

@@ -135,10 +135,22 @@ export function pickBest(
   return best
 }
 
+/** True when the browser can actually load the image (Cover Art Archive 404s for groups without art). */
+export function imageLoads(url: string, timeoutMs = 8000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    const timer = setTimeout(() => resolve(false), timeoutMs)
+    img.onload = () => (clearTimeout(timer), resolve(true))
+    img.onerror = () => (clearTimeout(timer), resolve(false))
+    img.src = url
+  })
+}
+
 export async function findCover(
   artist: string,
   title: string,
   f: Fetch = fetch,
+  loads: (url: string) => Promise<boolean> = imageLoads,
 ): Promise<AlbumMatch | null> {
   try {
     const hit = pickBest(await searchItunes(`${artist} ${title}`, 10, f), artist, title)
@@ -147,7 +159,9 @@ export async function findCover(
     // fall through to MusicBrainz
   }
   try {
-    return pickBest(await searchMusicBrainz(artist, title, f), artist, title)
+    const hit = pickBest(await searchMusicBrainz(artist, title, f), artist, title)
+    // Never offer a cover that would save as a dead link.
+    return hit && (await loads(hit.coverUrl)) ? hit : null
   } catch {
     return null
   }

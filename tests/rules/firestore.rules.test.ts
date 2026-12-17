@@ -7,7 +7,17 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc, deleteDoc, collection, getDocs } from 'firebase/firestore'
+import {
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  serverTimestamp,
+  updateDoc,
+} from 'firebase/firestore'
+import { buildNewRecord } from '../../src/lib/records'
 
 const ALICE = 'alice-uid'
 const BOB = 'bob-uid'
@@ -185,5 +195,61 @@ describe('deny-by-default', () => {
   it('rejects collections that are not explicitly matched', async () => {
     await assertFails(getDoc(doc(aliceDb(), 'suggestions', 'anything')))
     await assertFails(setDoc(doc(aliceDb(), 'tasteProfiles', ALICE), { x: 1 }))
+  })
+})
+
+describe('record and member shape limits', () => {
+  const appRecord = () => ({
+    ...buildNewRecord(
+      {
+        artist: 'Joni Mitchell',
+        title: 'Blue',
+        year: 1971,
+        ownerMemberId: 'member-1',
+        notes: null,
+        coverUrl: 'https://example.com/blue.jpg',
+      },
+      { label: 'Reprise', condition: 'VG+', genres: ['Folk'], discogsReleaseId: '123' },
+    ),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+
+  it('accepts a record exactly as the app writes it, and an edit to it', async () => {
+    const ref = doc(aliceDb(), 'accounts', ALICE, 'records', 'blue')
+    await assertSucceeds(setDoc(ref, appRecord()))
+    await assertSucceeds(updateDoc(ref, { title: 'Blue (Remastered)', updatedAt: serverTimestamp() }))
+  })
+
+  it('rejects unknown fields', async () => {
+    await assertFails(
+      setDoc(doc(aliceDb(), 'accounts', ALICE, 'records', 'junk'), { ...appRecord(), junk: 'x' }),
+    )
+  })
+
+  it('rejects oversized text', async () => {
+    await assertFails(
+      setDoc(doc(aliceDb(), 'accounts', ALICE, 'records', 'big'), {
+        ...appRecord(),
+        notes: 'x'.repeat(5000),
+      }),
+    )
+  })
+
+  it('rejects a record with no artist', async () => {
+    await assertFails(
+      setDoc(doc(aliceDb(), 'accounts', ALICE, 'records', 'noartist'), { ...appRecord(), artist: '' }),
+    )
+  })
+
+  it('rejects an over-long member name', async () => {
+    await assertFails(
+      setDoc(doc(aliceDb(), 'accounts', ALICE, 'members', 'long'), {
+        name: 'x'.repeat(100),
+        color: '#e2574c',
+        authUid: null,
+        createdAt: serverTimestamp(),
+      }),
+    )
   })
 })

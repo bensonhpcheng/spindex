@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
-import { auth } from '../lib/firebase'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { accountIdFor, addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 
 export default function Members() {
-  const { user, linkGoogle, signOut } = useAuth()
+  const { user, linkGoogle, switchToExisting, signOut } = useAuth()
   const accountId = user ? accountIdFor(user) : null
   const { members, loading } = useMembers(accountId)
 
@@ -55,9 +53,17 @@ export default function Members() {
     if (result !== 'exists') return
     const ok = window.confirm(
       'That Google account already has a Spindex collection. Switch to it? ' +
-        'Records added on this device that were never backed up will stay behind.',
+        'Records on this device will be copied into it.',
     )
-    if (ok) await signInWithPopup(auth, new GoogleAuthProvider()).catch(() => undefined)
+    if (!ok) return
+    const moved = await switchToExisting()
+    setMessage(
+      moved === 'failed'
+        ? 'Could not switch collections. Please try again.'
+        : moved > 0
+          ? `Switched. ${moved} ${moved === 1 ? 'record' : 'records'} from this device were added.`
+          : 'Switched to your backed-up collection.',
+    )
   }
 
   return (

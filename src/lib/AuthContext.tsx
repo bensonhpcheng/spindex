@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   GoogleAuthProvider,
@@ -7,12 +7,19 @@ import {
   linkWithPopup,
   signInAnonymously,
   signInWithEmailAndPassword,
+  signInWithCredential,
   signInWithPopup,
   signOut as fbSignOut,
 } from 'firebase/auth'
-import type { User } from 'firebase/auth'
+import type { OAuthCredential, User } from 'firebase/auth'
 import { auth } from './firebase'
-import { ensureAccount, renameDefaultMember } from './accounts'
+import { reportSyncError } from './syncErrors'
+import {
+  copyIntoAccount,
+  ensureAccount,
+  renameDefaultMember,
+  snapshotLocalCollection,
+} from './accounts'
 
 interface AuthState {
   user: User | null
@@ -29,6 +36,12 @@ interface AuthState {
    * Google account already has its own Spindex collection.
    */
   linkGoogle: () => Promise<'linked' | 'exists' | 'failed'>
+  /**
+   * After linkGoogle resolved 'exists': switch to that collection with the
+   * credential from the first popup (a second popup would be blocked), copying
+   * this device's records across first. Resolves the number of records moved.
+   */
+  switchToExisting: () => Promise<number | 'failed'>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -66,6 +79,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // A ref, not state: Settings calls switchToExisting right after linkGoogle,
+  // inside the same closure, before any re-render.
+  const pending = useRef<OAuthCredential | null>(null)
 
   useEffect(() => {
     // Firebase persists the session in IndexedDB by default, so auth state
@@ -83,10 +99,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setUser(nextUser)
       setLoading(false)
+      // Ask the browser not to evict this origin's data (granted for installed apps).
+      void navigator.storage?.persist?.().catch(() => false)
       if (nextUser) {
         // Bootstrap is idempotent: it no-ops when the account already exists.
-        void ensureAccount(nextUser).catch(() => {
-          setError('Signed in, but your account could not be set up. Reload to retry.')
+        void ensureAccount(nextUser).catch((err) => {
+          // The sign-in screen is not showing, so `error` would never be seen.
+          reportSyncError('Your collection could not be set up. Reload to try again.', err)
         })
       }
     })
@@ -135,7 +154,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(result.user)
           return 'linked'
         } catch (err) {
-          if ((err as { code?: string })?.code === 'auth/credential-already-in-use') return 'exists'
+          if ((err as { code?: string })?.code === 'auth/credential-already-in-use') {
+            pending.current = GoogleAuthProvider.credentialFromError(err as never)
+            return 'exists'
+          }
+          setError(readableAuthError(err))
+          return 'failed'
+        }
+      },
+      async switchToExisting() {
+        const anon = auth.currentUser
+        const credential = pending.current
+        if (!credential || !anon) return 'failed'
+        try {
+          const local = await snapshotLocalCollection(anon.uid)
+          const result = await signInWithCredential(auth, credential)
+          pending.current = null
+          await ensureAccount(result.user)
+          return await copyIntoAccount(result.user.uid, local)
+        } catch (err) {
           setError(readableAuthError(err))
           return 'failed'
         }

@@ -41,7 +41,9 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'covers',
-              expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              // Cross-origin covers are opaque; Chrome counts each as ~7 MB of quota,
+              // and that quota is shared with Firestore's offline copy.
+              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

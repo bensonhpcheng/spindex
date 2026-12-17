@@ -14,7 +14,7 @@ export default function RecordDetail() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const accountId = user ? accountIdFor(user) : null
-  const { records, loading } = useRecords(accountId)
+  const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
 
   if (loading) return null
