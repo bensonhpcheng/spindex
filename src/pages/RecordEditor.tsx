@@ -3,9 +3,9 @@ import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { addRecord, setCover, setTracks, updateRecord, useRecords } from '../lib/recordsStore'
 import { findTracklist } from '../lib/tracklist'
-import { lookupCover } from '../lib/coverLookup'
+import { lookupRecordCover } from '../lib/coverLookup'
 import { myMemberId } from '../lib/me'
-import { detectEdition } from '../lib/records'
+import { detectEdition, hasRealCover, isDataCover } from '../lib/records'
 import RecordForm from '../components/RecordForm'
 import Icon from '../components/Icon'
 
@@ -64,15 +64,29 @@ export default function RecordEditor() {
         onSubmit={(input) => {
           if (existing) {
             updateRecord(accountId, existing.id, input)
+            // ADR-051: a new edition or new details can mean a different cover. Your photo
+            // and generated art chosen on purpose are never replaced; neither is a cover
+            // picked in this edit.
+            const editionChanged =
+              (input.edition ?? 'standard') !== (existing.edition ?? 'standard') ||
+              (input.variant ?? '') !== (existing.variant ?? '')
+            const keepCover =
+              !hasRealCover(input.coverUrl) ||
+              isDataCover(input.coverUrl) ||
+              input.coverUrl !== existing.coverUrl
+            if (editionChanged && !keepCover) {
+              const id = existing.id
+              void lookupRecordCover(input).then(
+                (url) => url && url !== input.coverUrl && setCover(accountId, id, url),
+              )
+            }
             navigate(`/record/${existing.id}`, { replace: true })
           } else {
             const newId = addRecord(accountId, input)
             // No cover chosen: look one up in the background and fill it in if found.
             if (!input.coverUrl) {
               // ADR-050: the shared, cached lookup, so a Buy next album keeps the cover you saw.
-              void lookupCover(input.artist, input.title).then(
-                (url) => url && setCover(accountId, newId, url),
-              )
+              void lookupRecordCover(input).then((url) => url && setCover(accountId, newId, url))
             }
             // ADR-047: and its tracklist, so a compilation is searchable by every artist on it.
             void findTracklist(input.artist, input.title, input.format ?? 'vinyl')

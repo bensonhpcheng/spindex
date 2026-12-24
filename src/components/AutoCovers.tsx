@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useAuth } from '../lib/AuthContext'
 import { backfillEditions, setCover, setTracks, useRecords } from '../lib/recordsStore'
-import { lookupCover, MISS_RETRY_MS } from '../lib/coverLookup'
+import { lookupRecordCover, MISS_RETRY_MS } from '../lib/coverLookup'
 import { editionFromRecord } from '../lib/records'
 import { findTracklist } from '../lib/tracklist'
 import { useOnline } from '../lib/useOnline'
@@ -70,7 +70,7 @@ export default function AutoCovers() {
       for (const r of covers) {
         if (!live) return
         tried.current.add(`c${r.id}`)
-        const url = await lookupCover(r.artist, r.title)
+        const url = await lookupRecordCover(r)
         if (url && live) setCover(accountId, r.id, url)
       }
       for (const r of tracks) {

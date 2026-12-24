@@ -1,4 +1,5 @@
-import { coreTitle, matchKey } from './records'
+import { coreTitle, detectEdition, matchKey } from './records'
+import type { Edition, Format } from './records'
 
 export { coreTitle }
 
@@ -98,6 +99,8 @@ export function pickBest(
   candidates: AlbumMatch[],
   artist: string,
   title: string,
+  /** ADR-051: a live record takes a live album's cover, a studio one never does. */
+  want: Edition = 'standard',
 ): AlbumMatch | null {
   const a = matchKey(artist)
   const t = coreTitle(title)
@@ -112,14 +115,22 @@ export function pickBest(
   for (const c of candidates) {
     if (!sameArtist(matchKey(c.artist))) continue
     const ct = coreTitle(c.title)
-    const score =
-      matchKey(c.title) === exact
+    const isExact = matchKey(c.title) === exact
+    const isLive = detectEdition(c.title) === 'live'
+    const wrongKind = (want === 'live') !== isLive
+    if (wrongKind && !isExact) continue
+    const base = wrongKind
+      ? 1 // same title, wrong kind (studio for a live record): only if nothing better
+      : isExact
         ? 4 // the plain album beats "(Super Deluxe)"
         : ct === t
           ? 3
           : ct.startsWith(t) || t.startsWith(ct)
             ? 2
             : 0
+    // A reissue prefers the remastered/deluxe artwork when the catalogue has it.
+    const score =
+      base && want === 'reissue' && detectEdition(c.title) === 'reissue' ? base + 0.5 : base
     if (score > bestScore) {
       best = c
       bestScore = score
@@ -139,20 +150,115 @@ export function imageLoads(url: string, timeoutMs = 8000): Promise<boolean> {
   })
 }
 
+/** Which copy the cover is for (ADR-051). */
+export interface CoverWanted {
+  edition?: Edition
+  variant?: string | null
+  format?: Format
+}
+
+/** Words that say nothing about which pressing it is. */
+const GENERIC = new Set(
+  'the and with for edition exclusive limited vinyl record records press pressing lp cd album copy only version numbered gram colour color variant store shop indie'.split(
+    ' ',
+  ),
+)
+
+export const variantWords = (variant: string | null | undefined) =>
+  matchKey(variant ?? '')
+    .split(' ')
+    .filter((w) => w.length >= 3 && !GENERIC.has(w) && !/^\d+$/.test(w))
+
+interface MbReleaseHit {
+  id: string
+  title: string
+  score?: number
+  disambiguation?: string
+  date?: string
+  country?: string
+  packaging?: string
+  'artist-credit'?: { name: string }[]
+  'label-info'?: { label?: { name?: string } }[]
+}
+
+/**
+ * ADR-051: a shop exclusive or limited pressing often has its own artwork
+ * (or at least its own photo) on MusicBrainz. Find the release whose notes or
+ * label share words with the edition details ("Rough Trade", "green").
+ */
+export async function searchVariantRelease(
+  artist: string,
+  title: string,
+  variant: string,
+  format: Format = 'vinyl',
+  f: Fetch = fetch,
+): Promise<AlbumMatch | null> {
+  const words = variantWords(variant)
+  if (!words.length) return null
+  const q = (s: string) => `"${s.replace(/["\\]/g, ' ')}"`
+  const terms = [
+    `release:${q(title)}`,
+    `artist:${q(artist)}`,
+    `format:${format === 'cd' ? 'cd' : 'vinyl'}`,
+  ]
+  const res = await f(
+    'https://musicbrainz.org/ws/2/release/?' +
+      new URLSearchParams({ query: terms.join(' AND '), fmt: 'json', limit: '50' }),
+    { headers: { Accept: 'application/json' } },
+  )
+  if (!res.ok) throw new Error(`MusicBrainz search failed: ${res.status}`)
+  const releases = ((await res.json()) as { releases?: MbReleaseHit[] }).releases ?? []
+  let best: MbReleaseHit | null = null
+  let bestHits = 0
+  for (const r of releases) {
+    if ((r.score ?? 100) < 70 || coreTitle(r.title) !== coreTitle(title)) continue
+    const about = matchKey(
+      [r.disambiguation, r.packaging, ...(r['label-info'] ?? []).map((l) => l.label?.name)].join(
+        ' ',
+      ),
+    )
+    const hits = words.filter((w) => about.includes(w)).length
+    if (hits > bestHits) {
+      best = r
+      bestHits = hits
+    }
+  }
+  if (!best) return null
+  return {
+    artist: best['artist-credit']?.map((c) => c.name).join(' & ') ?? artist,
+    title: best.title,
+    year: Number(best.date?.slice(0, 4)) || null,
+    coverUrl: `https://coverartarchive.org/release/${best.id}/front-500`,
+    source: 'musicbrainz',
+  }
+}
+
 export async function findCover(
   artist: string,
   title: string,
   f: Fetch = fetch,
   loads: (url: string) => Promise<boolean> = imageLoads,
+  wanted: CoverWanted = {},
 ): Promise<AlbumMatch | null> {
+  const want = wanted.edition ?? 'standard'
+  // 1. The exact pressing, when the details name it (shop, colour, label).
+  if (wanted.variant && want !== 'live') {
+    try {
+      const hit = await searchVariantRelease(artist, title, wanted.variant, wanted.format, f)
+      if (hit && (await loads(hit.coverUrl))) return hit
+    } catch {
+      // fall back to the album's usual cover
+    }
+  }
+  // 2. The album, in the right edition: live for live, never live for studio.
   try {
-    const hit = pickBest(await searchItunes(`${artist} ${title}`, 10, f), artist, title)
+    const hit = pickBest(await searchItunes(`${artist} ${title}`, 10, f), artist, title, want)
     if (hit) return hit
   } catch {
     // fall through to MusicBrainz
   }
   try {
-    const hit = pickBest(await searchMusicBrainz(artist, title, f), artist, title)
+    const hit = pickBest(await searchMusicBrainz(artist, title, f), artist, title, want)
     // Never offer a cover that would save as a dead link.
     return hit && (await loads(hit.coverUrl)) ? hit : null
   } catch {

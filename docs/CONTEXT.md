@@ -242,6 +242,12 @@ Architectural decision records and their rationale.
   - *Default:* a record saved with no cover (`coverUrl` null) gets one looked up automatically. Generated art is the fallback when nothing is found, or when the owner picks **Use generated art**, which stores `coverUrl: 'generated'` so automatic lookup leaves the record alone (no rules change: it's a short string).
   - *One queue:* `lookupCover` serialises every automatic lookup (shelf + Buy next) 3.2 s apart, under iTunes' ~20/min, and caches answers on the device (`spindex.coverCache`, 3000 entries; misses retried after 30 days; network errors not cached). Buy next and the Home teaser show looked-up covers through `<Sleeve lookup>`; nothing is written to the database for albums you don't own. "Bought it" reuses the cached cover.
   - *Backfill:* `<AutoCovers>` runs in the background on any screen: editions for records saved before ADR-049 (`editionFromRecord`: title, then clear phrases in notes; one batch, no network), then covers, then tracklists (4 s apart for MusicBrainz; misses retried after 30 days). Variant details are not guessed; notes stay as they are.
+- **ADR-051 (The edition shapes the cover search):** Owner request, 2026-12-24.
+  - *Live:* only a live album's cover is accepted for a live record, and a studio record never gets a live cover. An exact-title match of the wrong kind is kept only as a last resort.
+  - *Reissue:* prefers "(Remastered)"/"(Deluxe)" artwork when the catalogue has both.
+  - *Exclusive / limited with details:* first searches MusicBrainz *releases* (not release groups) for the album in that format, and picks the pressing whose disambiguation, packaging or label shares words with the details ("Rough Trade", "splatter"; generic words like "exclusive", "vinyl", "limited" are ignored). It uses that release's Cover Art Archive image if it loads, else the album's usual cover.
+  - *Cache:* the key includes edition, details and format, so the same album as a plain LP and as an exclusive are separate answers.
+  - *Editing:* changing a record's edition or details re-runs the search, unless the cover is your photo, generated art chosen on purpose, or a cover picked in that same edit.
 
 ---
 

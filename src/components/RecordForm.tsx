@@ -53,7 +53,12 @@ export default function RecordForm({
       return setCoverStatus('Fill in artist and title first.')
     }
     setCoverStatus('Searching…')
-    const match = await findCover(values.artist, values.title)
+    // ADR-051: the edition and its details steer the search to this copy's cover.
+    const match = await findCover(values.artist, values.title, undefined, undefined, {
+      edition: values.edition,
+      variant: values.variant,
+      format: values.format,
+    })
     if (!match) return setCoverStatus('No cover found. Try uploading a photo.')
     setValues((v) => ({ ...v, coverUrl: match.coverUrl }))
     setCoverStatus(null)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { findCover } from './covers'
+import type { CoverWanted } from './covers'
 import { matchKey } from './records'
 
 /**
@@ -20,7 +21,13 @@ interface Entry {
   at: number
 }
 
-export const coverKey = (artist: string, title: string) => `${matchKey(artist)}|${matchKey(title)}`
+export const coverKey = (artist: string, title: string, w: CoverWanted = {}) => {
+  const base = `${matchKey(artist)}|${matchKey(title)}`
+  // ADR-051: a live or exclusive copy is a different search than the plain album.
+  const edition = w.edition && w.edition !== 'standard' ? w.edition : ''
+  const variant = matchKey(w.variant ?? '')
+  return edition || variant ? `${base}|${edition}|${variant}|${w.format ?? ''}` : base
+}
 
 function readCache(): Record<string, Entry> {
   try {
@@ -50,8 +57,9 @@ export function cachedCover(
   artist: string,
   title: string,
   now = Date.now(),
+  wanted: CoverWanted = {},
 ): string | null | undefined {
-  const e = readCache()[coverKey(artist, title)]
+  const e = readCache()[coverKey(artist, title, wanted)]
   if (!e) return undefined
   if (e.url) return e.url
   return now - e.at < MISS_RETRY_MS ? null : undefined
@@ -67,15 +75,16 @@ export function lookupCover(
   title: string,
   find: typeof findCover = findCover,
   gapMs = GAP_MS,
+  wanted: CoverWanted = {},
 ): Promise<string | null> {
-  const known = cachedCover(artist, title)
+  const known = cachedCover(artist, title, Date.now(), wanted)
   if (known !== undefined) return Promise.resolve(known)
-  const key = coverKey(artist, title)
+  const key = coverKey(artist, title, wanted)
   const pending = inflight.get(key)
   if (pending) return pending
 
   const job = chain.then(async () => {
-    const again = cachedCover(artist, title)
+    const again = cachedCover(artist, title, Date.now(), wanted)
     if (again !== undefined) return again
     const wait = lastNetwork + gapMs - Date.now()
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
@@ -83,7 +92,7 @@ export function lookupCover(
     let url: string | null = null
     let ok = true
     try {
-      url = (await find(artist, title))?.coverUrl ?? null
+      url = (await find(artist, title, undefined, undefined, wanted))?.coverUrl ?? null
     } catch {
       ok = false // offline or blocked: don't remember it as a miss
     }
@@ -115,3 +124,14 @@ export function useLookedUpCover(artist: string, title: string, enabled: boolean
   }, [artist, title, enabled])
   return url
 }
+
+/** The edition fields of a record, as a cover search wants them. */
+export const wantedFor = (r: CoverWanted): CoverWanted => ({
+  edition: r.edition,
+  variant: r.variant,
+  format: r.format,
+})
+
+/** Shelf and editor lookups go through here, so a record's edition always shapes its cover. */
+export const lookupRecordCover = (r: { artist: string; title: string } & CoverWanted) =>
+  lookupCover(r.artist, r.title, findCover, GAP_MS, wantedFor(r))

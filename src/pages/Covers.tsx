@@ -50,7 +50,11 @@ export default function Covers() {
     for (const [i, id] of ids.entries()) {
       if (cancelled.current) break
       const r = byId.get(id)!
-      const match = await findCover(r.artist, r.title)
+      const match = await findCover(r.artist, r.title, undefined, undefined, {
+        edition: r.edition,
+        variant: r.variant,
+        format: r.format,
+      })
       setStatus((s) => ({ ...s, [id]: match ? { state: 'found', match } : { state: 'none' } }))
       if (i < ids.length - 1) await sleep(GAP_MS)
     }

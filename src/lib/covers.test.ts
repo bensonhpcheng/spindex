@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { coreTitle, findCover, pickBest, searchItunes, upscaleArtwork } from './covers'
+import {
+  coreTitle,
+  findCover,
+  pickBest,
+  searchItunes,
+  upscaleArtwork,
+  variantWords,
+} from './covers'
 import type { AlbumMatch } from './covers'
 
 const json = (body: unknown, ok = true) =>
@@ -136,5 +143,74 @@ describe('findCover', () => {
   it('returns null rather than throwing when both sources fail', async () => {
     const f = vi.fn(() => json({}, false))
     expect(await findCover('X', 'Y', f as unknown as typeof fetch)).toBeNull()
+  })
+})
+
+describe('edition-aware covers (ADR-051)', () => {
+  const m = (artist: string, title: string, coverUrl = title): AlbumMatch => ({
+    artist,
+    title,
+    year: null,
+    coverUrl,
+    source: 'itunes',
+  })
+  const json = (body: unknown) => Promise.resolve({ ok: true, json: async () => body } as Response)
+
+  it('a live record takes the live cover; a studio record never does', () => {
+    const c = [m('Eagles', 'Hotel California (Live)'), m('Eagles', 'Hotel California')]
+    expect(pickBest(c, 'Eagles', 'Hotel California', 'live')?.coverUrl).toBe(
+      'Hotel California (Live)',
+    )
+    expect(pickBest(c.slice(0, 1), 'Eagles', 'Hotel California')).toBeNull()
+  })
+
+  it('a reissue prefers the remastered artwork', () => {
+    const c = [m('Eagles', 'Desperado (Remastered)'), m('Eagles', 'Desperado (Deluxe)')]
+    expect(pickBest(c, 'Eagles', 'Desperado', 'reissue')?.coverUrl).toBe('Desperado (Remastered)')
+  })
+
+  it('a shop exclusive finds its own pressing from the details, else the usual cover', async () => {
+    const f = vi.fn((url: string) =>
+      url.includes('/release/?')
+        ? json({
+            releases: [
+              { id: 'std', title: 'Rumours', score: 100, disambiguation: '' },
+              {
+                id: 'rt',
+                title: 'Rumours',
+                score: 95,
+                disambiguation: 'Rough Trade exclusive, green vinyl',
+              },
+            ],
+          })
+        : json({
+            results: [
+              {
+                artistName: 'Fleetwood Mac',
+                collectionName: 'Rumours',
+                artworkUrl100: 'https://a/100x100bb.jpg',
+              },
+            ],
+          }),
+    )
+    const want = {
+      edition: 'exclusive' as const,
+      variant: 'Rough Trade, green',
+      format: 'vinyl' as const,
+    }
+    const hit = await findCover('Fleetwood Mac', 'Rumours', f as never, async () => true, want)
+    expect(hit?.coverUrl).toBe('https://coverartarchive.org/release/rt/front-500')
+    // The pressing has no artwork online: the album's usual cover instead.
+    const usual = await findCover('Fleetwood Mac', 'Rumours', f as never, async () => false, want)
+    expect(usual?.source).toBe('itunes')
+  })
+
+  it('ignores generic words when matching details', () => {
+    expect(variantWords('Limited edition exclusive vinyl 180 gram')).toEqual([])
+    expect(variantWords('Urban Outfitters exclusive, splatter')).toEqual([
+      'urban',
+      'outfitters',
+      'splatter',
+    ])
   })
 })
