@@ -217,6 +217,12 @@ Architectural decision records and their rationale.
   2. **Recommend physical copies to buy from the Spotify export.** "Listening" becomes **Buy next** (`/buy`; `/listening` redirects). One ranked list: score = hours × (1.5 if saved) + 0.5 if saved + 0.1 per different song (max 8) + 0.3 if you own something by the artist. Each item shows its reasons. Anything owned in any format is left out. Second list: artists played ≥ 2 h with nothing on the shelf, with their most-played album as the first buy. "Not interested" hides an item for good. Shelf-by-plays moves to a collapsed "Rediscover your shelf"; the top-artists chart is dropped.
   - Home shows the top of Buy next, or a prompt to upload the Spotify data.
 
+- **ADR-046 (Now Spinning: turntable play log):** Owner decision, 2026-12-24. An iPad mini at the record station logs real plays.
+  - *Screen:* `/spin` ("Spin" in the nav). Big covers: Played recently, then the rack A–Z, with search. One tap logs a play for the selected member (remembered per device). The toast offers **Undo** for 10 s. A second tap on the same record within 20 minutes asks first ("flipped to side B?"). **Station mode** hides the header and footer, but never save-error banners. The Screen Wake Lock keeps the iPad awake while the page is open.
+  - *Data:* one batch per play writes `accounts/{a}/plays/{id}` {recordId, memberId, playedAt} plus `playCount: increment(1)` and `lastPlayedAt` on the record. Lifetime counts then cost no extra reads; the play log is kept for later stats (calendar, per member, per year). Rules: plays are create/delete only (no edits) and shape-checked; `playCount` is a non-negative int.
+  - *Shown so far:* play count and last-played date on the record page, play count on each Spin tile, and a "Most played" sort in Collection. Stats page (cost per play, calendar, vinyl vs Spotify) comes next.
+  - *Cost:* 2 writes per play; even 50 plays a day is 0.5% of Spark's 20k daily writes.
+
 ---
 
 ## Status

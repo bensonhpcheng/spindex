@@ -12,6 +12,7 @@ import {
   getDoc,
   setDoc,
   deleteDoc,
+  increment,
   collection,
   getDocs,
   serverTimestamp,
@@ -306,6 +307,46 @@ describe('listening summaries (T-19)', () => {
     await assertFails(setDoc(ref, { ...summary(), rawPlays: [] }))
     await assertFails(
       setDoc(ref, { ...summary(), albums: Array.from({ length: 301 }, () => ({ album: 'x' })) }),
+    )
+  })
+})
+
+describe('turntable plays (ADR-046)', () => {
+  it('logs a play and bumps the record counter, then undoes both', async () => {
+    const db = aliceDb()
+    const play = doc(db, 'accounts', ALICE, 'plays', 'p1')
+    const record = doc(db, 'accounts', ALICE, 'records', 'record-1')
+    await assertSucceeds(
+      setDoc(play, { recordId: 'record-1', memberId: 'member-1', playedAt: serverTimestamp() }),
+    )
+    await assertSucceeds(
+      updateDoc(record, { playCount: increment(1), lastPlayedAt: serverTimestamp() }),
+    )
+    await assertSucceeds(deleteDoc(play))
+    await assertSucceeds(updateDoc(record, { playCount: increment(-1), lastPlayedAt: null }))
+  })
+
+  it('never edits a logged play, and keeps plays private', async () => {
+    const play = doc(aliceDb(), 'accounts', ALICE, 'plays', 'p1')
+    await assertSucceeds(
+      setDoc(play, { recordId: 'record-1', memberId: 'member-1', playedAt: serverTimestamp() }),
+    )
+    await assertFails(updateDoc(play, { recordId: 'other' }))
+    await assertFails(getDoc(doc(bobDb(), 'accounts', ALICE, 'plays', 'p1')))
+  })
+
+  it('rejects junk plays and a negative counter', async () => {
+    const db = aliceDb()
+    await assertFails(
+      setDoc(doc(db, 'accounts', ALICE, 'plays', 'p2'), {
+        recordId: 'record-1',
+        memberId: 'member-1',
+        playedAt: serverTimestamp(),
+        extra: 'x'.repeat(100),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'accounts', ALICE, 'records', 'record-1'), { playCount: -1 }),
     )
   })
 })

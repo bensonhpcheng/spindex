@@ -2165,3 +2165,189 @@ a.icon-btn {
     justify-content: flex-end;
   }
 }
+
+/* ── Now spinning (ADR-046) ────────────────────────────────────────────── */
+
+.spin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.spin-head h2 {
+  margin-bottom: 0.2rem;
+}
+
+.spin-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spin-search {
+  max-width: 28rem;
+  margin-bottom: 0.5rem;
+}
+
+.spin-section {
+  margin: 1.5rem 0 0.8rem;
+  font-size: 1rem;
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+/* Big touch targets: ~5 across on an iPad mini in landscape, 3 in portrait. */
+.spin-grid > li {
+  min-width: 0;
+}
+
+.spin-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 42vw), 1fr));
+  gap: 1.1rem 0.9rem;
+}
+
+.spin-recent {
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 30vw), 1fr));
+}
+
+.spin-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.spin-tile .sleeve-wrap {
+  margin-bottom: 0.45rem;
+  transition: transform 0.12s ease;
+}
+
+.spin-tile:active .sleeve-wrap {
+  transform: scale(0.95);
+}
+
+.spin-tile:focus-visible .sleeve-wrap {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.spin-title,
+.spin-artist {
+  display: block;
+  max-width: 100%;
+}
+
+.spin-title {
+  font-weight: 650;
+  font-size: 0.92rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.spin-artist {
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.spin-count {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 4;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(4px);
+}
+
+.spin-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  z-index: 50;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(30rem, calc(100vw - 2rem));
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+  animation: toast-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.spin-toast .sleeve-sm {
+  width: 52px;
+  flex-shrink: 0;
+}
+
+.spin-toast-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.spin-toast-text strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.spin-toast-text span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+/* Station mode: the rack fills the screen; no header, banners or footer. */
+/* Save errors (status-warn) stay visible even in station mode. */
+body.station .status-banner:not(.status-warn),
+body.station .topbar,
+body.station footer {
+  display: none;
+}
+
+body.station main {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}

@@ -51,6 +51,9 @@ export interface CollectionRecord {
   styles: string[] | null
   createdAt: Timestamp | null
   updatedAt: Timestamp | null
+  /** ADR-046: turntable plays logged from Now Spinning. Absent until the first play. */
+  playCount?: number
+  lastPlayedAt?: Timestamp | null
 }
 
 /** Fields the T-03 form edits. Everything else is set once at creation. */
@@ -195,7 +198,7 @@ export function validateRecord(
 
 // ── Sort & filter ────────────────────────────────────────────────────────────
 
-export const SORT_KEYS = ['added', 'artist', 'title', 'year'] as const
+export const SORT_KEYS = ['added', 'artist', 'title', 'year', 'plays'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 
 export const SORT_LABELS: Record<SortKey, string> = {
@@ -203,6 +206,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   artist: 'Artist',
   title: 'Title',
   year: 'Year',
+  plays: 'Most played',
 }
 
 /** Lowercase, strip accents — "Björk" matches "bjork", "Sigur Rós" matches "ros". */
@@ -217,7 +221,9 @@ export function sortableName(name: string): string {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-type Sortable = Pick<CollectionRecord, 'artist' | 'title' | 'year' | 'createdAt'>
+type Sortable = Pick<CollectionRecord, 'artist' | 'title' | 'year' | 'createdAt'> & {
+  playCount?: number
+}
 
 function addedMillis(r: Sortable): number {
   // A record written offline has a pending serverTimestamp (null). It is the
@@ -233,6 +239,7 @@ export function sortRecords<T extends Sortable>(records: readonly T[], key: Sort
 
   const compare: Record<SortKey, (a: T, b: T) => number> = {
     added: (a, b) => addedMillis(b) - addedMillis(a),
+    plays: (a, b) => (b.playCount ?? 0) - (a.playCount ?? 0) || byArtistThenYear(a, b),
     artist: byArtistThenYear,
     title: (a, b) => collator.compare(sortableName(a.title), sortableName(b.title)),
     // Unknown years go last rather than pretending to be year 0.

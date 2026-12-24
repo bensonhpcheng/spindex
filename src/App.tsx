@@ -9,6 +9,7 @@ import RecordEditor from './pages/RecordEditor'
 import Import from './pages/Import'
 import Covers from './pages/Covers'
 import BuyNext from './pages/BuyNext'
+import Spin from './pages/Spin'
 import StatusBanner from './components/StatusBanner'
 import SyncNotice from './components/SyncNotice'
 import BackupNudge from './components/BackupNudge'
@@ -30,6 +31,7 @@ export default function App() {
               Home
             </NavLink>
             <NavLink to="/collection">Collection</NavLink>
+            <NavLink to="/spin">Spin</NavLink>
             <NavLink to="/buy">Buy next</NavLink>
             <NavLink to="/members">Settings</NavLink>
             {!user.isAnonymous && (
@@ -58,6 +60,7 @@ export default function App() {
             <Route path="/import" element={<Import />} />
             <Route path="/covers" element={<Covers />} />
             <Route path="/buy" element={<BuyNext />} />
+            <Route path="/spin" element={<Spin />} />
             <Route path="/listening" element={<Navigate to="/buy" replace />} />
             <Route path="/record/new" element={<RecordEditor />} />
             <Route path="/record/:id" element={<RecordDetail />} />

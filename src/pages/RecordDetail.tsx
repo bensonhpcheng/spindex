@@ -3,6 +3,7 @@ import { useAuth } from '../lib/AuthContext'
 import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { FORMAT_LABELS } from '../lib/records'
+import { timesLabel } from '../lib/spins'
 import { deleteRecord, useRecords } from '../lib/recordsStore'
 import { spotifySearchUrl } from '../lib/spotify'
 import Sleeve from '../components/Sleeve'
@@ -95,6 +96,18 @@ export default function RecordDetail() {
                 <dd>{record.condition}</dd>
               </div>
             )}
+            <div>
+              <dt>Turntable</dt>
+              <dd>
+                {timesLabel(record.playCount ?? 0)}
+                {record.lastPlayedAt && (
+                  <span className="muted">
+                    {' '}
+                    · last {dateFormat.format(record.lastPlayedAt.toDate())}
+                  </span>
+                )}
+              </dd>
+            </div>
             <div>
               <dt>Added</dt>
               <dd>

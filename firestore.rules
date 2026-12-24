@@ -46,7 +46,7 @@ service cloud.firestore {
                'condition', 'conditionMedia', 'pricePaid', 'purchaseDate',
                'promotedFromWishlistAt', 'discogsReleaseId', 'conditionSleeve',
                'userPhotoUrls', 'label', 'catalogNo', 'matrix', 'genres', 'styles',
-               'createdAt', 'updatedAt'])
+               'createdAt', 'updatedAt', 'playCount', 'lastPlayedAt'])
           && str(d.artist, 200) && d.artist.size() > 0
           && str(d.title, 200) && d.title.size() > 0
           && str(d.ownerMemberId, 128)
@@ -59,7 +59,17 @@ service cloud.firestore {
           && optGrade(d, 'condition') && optGrade(d, 'conditionMedia') && optGrade(d, 'conditionSleeve')
           && optList(d, 'genres', 20) && optList(d, 'styles', 20) && optList(d, 'userPhotoUrls', 20)
           && optTime(d, 'purchaseDate') && optTime(d, 'promotedFromWishlistAt')
-          && optTime(d, 'createdAt') && optTime(d, 'updatedAt');
+          && optTime(d, 'createdAt') && optTime(d, 'updatedAt')
+          && (!('playCount' in d) || (d.playCount is int && d.playCount >= 0))
+          && optTime(d, 'lastPlayedAt');
+    }
+
+    // ADR-046: one document per turntable play. Never edited; deleted only by Undo.
+    function validPlay(d) {
+      return d.keys().hasOnly(['recordId', 'memberId', 'playedAt'])
+          && str(d.recordId, 128) && d.recordId.size() > 0
+          && str(d.memberId, 128)
+          && d.playedAt is timestamp;
     }
 
     function validMember(d) {
@@ -117,6 +127,11 @@ service cloud.firestore {
       match /records/{recordId} {
         allow read, delete: if ownsAccount(accountId);
         allow create, update: if ownsAccount(accountId) && validRecord(request.resource.data);
+      }
+
+      match /plays/{playId} {
+        allow read, delete: if ownsAccount(accountId);
+        allow create: if ownsAccount(accountId) && validPlay(request.resource.data);
       }
 
       match /listening/{memberId} {

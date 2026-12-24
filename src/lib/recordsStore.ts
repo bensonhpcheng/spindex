@@ -1,8 +1,11 @@
 import { createContext, createElement, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  Timestamp,
+  collection,
   deleteDoc,
   doc,
+  increment,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -75,6 +78,43 @@ export function setCover(accountId: string, recordId: string, coverUrl: string |
     coverUrl,
     updatedAt: serverTimestamp(),
   }).catch(report('save the cover'))
+}
+
+/**
+ * ADR-046: log one turntable play. One batch: a play document (for the
+ * calendar and history) and a counter on the record (so lifetime stats cost
+ * no extra reads). Fire-and-forget like every write, so it works offline.
+ */
+export function logPlay(
+  accountId: string,
+  record: Pick<CollectionRecord, 'id' | 'lastPlayedAt'>,
+  memberId: string,
+): { playId: string; previous: Timestamp | null } {
+  const playRef = doc(collection(db, 'accounts', accountId, 'plays'))
+  const batch = writeBatch(db)
+  batch.set(playRef, { recordId: record.id, memberId, playedAt: serverTimestamp() })
+  batch.update(doc(recordsRef(accountId), record.id), {
+    playCount: increment(1),
+    lastPlayedAt: serverTimestamp(),
+  })
+  void batch.commit().catch(report('log the play'))
+  return { playId: playRef.id, previous: record.lastPlayedAt ?? null }
+}
+
+/** Undo a play logged by mistake: remove it and restore the counter and the previous date. */
+export function undoPlay(
+  accountId: string,
+  recordId: string,
+  playId: string,
+  previous: Timestamp | null,
+): void {
+  const batch = writeBatch(db)
+  batch.delete(doc(db, 'accounts', accountId, 'plays', playId))
+  batch.update(doc(recordsRef(accountId), recordId), {
+    playCount: increment(-1),
+    lastPlayedAt: previous,
+  })
+  void batch.commit().catch(report('undo the play'))
 }
 
 export function deleteRecord(accountId: string, recordId: string): void {
