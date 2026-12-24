@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLookedUpCover } from '../lib/coverLookup'
+import { hasRealCover } from '../lib/records'
 import { sleeveArt } from '../lib/sleeveArt'
 
 interface SleeveProps {
   artist: string
   title: string
   coverUrl?: string | null
+  /** Find a real cover online when none is given (for albums not on the shelf). */
+  lookup?: boolean
   /** Show the vinyl disc behind the sleeve (slides out on hover/focus). */
   disc?: boolean
   size?: 'sm' | 'md' | 'lg'
@@ -27,10 +31,15 @@ export default function Sleeve({
   size = 'md',
   labelColor,
   format = 'vinyl',
+  lookup = false,
 }: SleeveProps) {
   const [coverFailed, setCoverFailed] = useState(false)
   const art = sleeveArt(artist, title)
-  const showCover = Boolean(coverUrl) && !coverFailed
+  // ADR-050: Buy next suggestions look their cover up; shelf records already store theirs.
+  const looked = useLookedUpCover(artist, title, Boolean(lookup) && !coverUrl)
+  const src = hasRealCover(coverUrl) ? coverUrl : coverUrl ? null : looked
+  useEffect(() => setCoverFailed(false), [src])
+  const showCover = Boolean(src) && !coverFailed
 
   const style = {
     '--hue-a': art.hueA,
@@ -48,7 +57,7 @@ export default function Sleeve({
       <div className={`sleeve pattern-${art.pattern}`}>
         {showCover ? (
           <img
-            src={coverUrl!}
+            src={src!}
             alt=""
             loading="lazy"
             decoding="async"

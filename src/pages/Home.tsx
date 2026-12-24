@@ -161,7 +161,7 @@ function BuyNextTeaser({
         {top.map((r) => (
           <li key={`${r.artist}-${r.album}`}>
             <Link to="/buy" className="shelf-link">
-              <Sleeve artist={r.artist} title={r.album} />
+              <Sleeve artist={r.artist} title={r.album} lookup />
               <span className="shelf-title">{r.album}</span>
               <span className="shelf-meta">
                 <span className="shelf-artist">

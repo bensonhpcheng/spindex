@@ -3,7 +3,7 @@ import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { addRecord, setCover, setTracks, updateRecord, useRecords } from '../lib/recordsStore'
 import { findTracklist } from '../lib/tracklist'
-import { findCover } from '../lib/covers'
+import { lookupCover } from '../lib/coverLookup'
 import { myMemberId } from '../lib/me'
 import { detectEdition } from '../lib/records'
 import RecordForm from '../components/RecordForm'
@@ -69,9 +69,10 @@ export default function RecordEditor() {
             const newId = addRecord(accountId, input)
             // No cover chosen: look one up in the background and fill it in if found.
             if (!input.coverUrl) {
-              void findCover(input.artist, input.title)
-                .then((match) => match && setCover(accountId, newId, match.coverUrl))
-                .catch(() => undefined)
+              // ADR-050: the shared, cached lookup, so a Buy next album keeps the cover you saw.
+              void lookupCover(input.artist, input.title).then(
+                (url) => url && setCover(accountId, newId, url),
+              )
             }
             // ADR-047: and its tracklist, so a compilation is searchable by every artist on it.
             void findTracklist(input.artist, input.title, input.format ?? 'vinyl')

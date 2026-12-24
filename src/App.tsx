@@ -11,6 +11,7 @@ import Covers from './pages/Covers'
 import BuyNext from './pages/BuyNext'
 import Spin from './pages/Spin'
 import Join from './pages/Join'
+import AutoCovers from './components/AutoCovers'
 import StatusBanner from './components/StatusBanner'
 import SyncNotice from './components/SyncNotice'
 import BackupNudge from './components/BackupNudge'
@@ -54,20 +55,23 @@ export default function App() {
         ) : !user ? (
           <SignIn />
         ) : (
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/collection" element={<Collection />} />
-            <Route path="/members" element={<Members />} />
-            <Route path="/import" element={<Import />} />
-            <Route path="/covers" element={<Covers />} />
-            <Route path="/buy" element={<BuyNext />} />
-            <Route path="/spin" element={<Spin />} />
-            <Route path="/join/:accountId/:code" element={<Join />} />
-            <Route path="/listening" element={<Navigate to="/buy" replace />} />
-            <Route path="/record/new" element={<RecordEditor />} />
-            <Route path="/record/:id" element={<RecordDetail />} />
-            <Route path="/record/:id/edit" element={<RecordEditor />} />
-          </Routes>
+          <>
+            <AutoCovers />
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/collection" element={<Collection />} />
+              <Route path="/members" element={<Members />} />
+              <Route path="/import" element={<Import />} />
+              <Route path="/covers" element={<Covers />} />
+              <Route path="/buy" element={<BuyNext />} />
+              <Route path="/spin" element={<Spin />} />
+              <Route path="/join/:accountId/:code" element={<Join />} />
+              <Route path="/listening" element={<Navigate to="/buy" replace />} />
+              <Route path="/record/new" element={<RecordEditor />} />
+              <Route path="/record/:id" element={<RecordDetail />} />
+              <Route path="/record/:id/edit" element={<RecordEditor />} />
+            </Routes>
+          </>
         )}
       </main>
 

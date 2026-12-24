@@ -202,7 +202,7 @@ export default function BuyNext() {
                 return (
                   <li key={key} className="rec">
                     <span className="rank">{i + 1}</span>
-                    <Sleeve artist={r.artist} title={r.album} size="sm" />
+                    <Sleeve artist={r.artist} title={r.album} size="sm" lookup />
                     <div className="rec-main">
                       <span className="rec-title">{r.album}</span>
                       <span className="rec-artist">{r.artist}</span>

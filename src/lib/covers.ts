@@ -90,7 +90,6 @@ export async function searchMusicBrainz(
   }))
 }
 
-
 /**
  * Best candidate for a record, or null. The artist must match; the title may
  * differ by edition suffixes ("Deluxe", "50th Anniversary", "Remastered").

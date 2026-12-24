@@ -7,6 +7,8 @@ import { isDataCover, photoToCover } from '../lib/coverImage'
 import {
   EDITIONS,
   EDITION_LABELS,
+  GENERATED_COVER,
+  hasRealCover,
   FORMAT_LABELS,
   MAX_VARIANT,
   OFFERED_FORMATS,
@@ -112,11 +114,13 @@ export default function RecordForm({
         <div className="cover-picker">
           <span className="cover-picker-label">
             Cover:{' '}
-            {values.coverUrl
+            {hasRealCover(values.coverUrl)
               ? isDataCover(values.coverUrl)
                 ? 'your photo'
                 : 'found online'
-              : 'generated art'}
+              : values.coverUrl === GENERATED_COVER
+                ? 'generated art (kept)'
+                : 'searched for automatically when you save'}
           </span>
           <div className="cover-picker-actions">
             <button type="button" className="btn btn-sm" onClick={() => void autoCover()}>
@@ -133,13 +137,13 @@ export default function RecordForm({
                 }}
               />
             </label>
-            {values.coverUrl && (
+            {values.coverUrl !== GENERATED_COVER && (
               <button
                 type="button"
                 className="btn btn-sm btn-ghost"
-                onClick={() => setValues((v) => ({ ...v, coverUrl: '' }))}
+                onClick={() => setValues((v) => ({ ...v, coverUrl: GENERATED_COVER }))}
               >
-                Remove
+                Use generated art
               </button>
             )}
           </div>

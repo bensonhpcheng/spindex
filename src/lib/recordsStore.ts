@@ -128,6 +128,20 @@ export function setTracks(
   }).catch(report('save the tracklist'))
 }
 
+/** ADR-050: fill in editions on records saved before they existed, in batches. */
+export function backfillEditions(
+  accountId: string,
+  updates: readonly { id: string; edition: string }[],
+): void {
+  for (let i = 0; i < updates.length; i += 450) {
+    const batch = writeBatch(db)
+    for (const u of updates.slice(i, i + 450)) {
+      batch.update(doc(recordsRef(accountId), u.id), { edition: u.edition })
+    }
+    void batch.commit().catch(report('update editions'))
+  }
+}
+
 export function deleteRecord(accountId: string, recordId: string): void {
   void deleteDoc(doc(recordsRef(accountId), recordId)).catch(report('delete the record'))
 }

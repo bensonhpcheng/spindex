@@ -45,6 +45,21 @@ export function detectEdition(title: string): Edition {
   return 'standard'
 }
 
+/**
+ * ADR-050: edition for a record saved before editions existed: the title
+ * first, then clear phrases in the notes ("Rough Trade exclusive", "numbered").
+ */
+export function editionFromRecord(title: string, notes: string | null | undefined): Edition {
+  const fromTitle = detectEdition(title)
+  if (fromTitle !== 'standard') return fromTitle
+  const n = (notes ?? '').toLowerCase()
+  if (/exclusive|record store day|\brsd\b/.test(n)) return 'exclusive'
+  if (/\blimited\b|\bnumbered\b|\bltd\b/.test(n)) return 'limited'
+  if (/recorded live|\blive (at|in|from)\b|unplugged/.test(n)) return 'live'
+  if (/remaster|reissue|repress/.test(n)) return 'reissue'
+  return 'standard'
+}
+
 /** Spreadsheet text → edition. Accepts the labels and the usual shorthand; null when unrecognised. */
 export function parseEdition(raw: string): Edition | null {
   const v = raw.trim().toLowerCase()
@@ -437,8 +452,17 @@ export const MAX_COVER_DATA = 180_000
 export const isDataCover = (url: string) => /^data:image\/(jpeg|png|webp);base64,/.test(url)
 
 /** https links (found covers) or small inline images (uploaded photos). Anything else is dropped. */
+/**
+ * ADR-050: stored as coverUrl when the owner chose generated art on purpose,
+ * so automatic lookup leaves the record alone. null means "find one".
+ */
+export const GENERATED_COVER = 'generated'
+export const hasRealCover = (url: string | null | undefined): url is string =>
+  Boolean(url) && url !== GENERATED_COVER
+
 export function acceptableCover(url: string | null | undefined): string | null {
   const u = (url ?? '').trim()
+  if (u === GENERATED_COVER) return u
   if (/^https:\/\//.test(u) && u.length <= 2048) return u
   if (isDataCover(u) && u.length <= MAX_COVER_DATA) return u
   return null
