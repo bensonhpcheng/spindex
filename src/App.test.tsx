@@ -50,6 +50,12 @@ vi.mock('./lib/recordsStore', () => ({
   deleteRecord: vi.fn(),
 }))
 
+vi.mock('./lib/listeningStore', () => ({
+  useListening: () => ({ docs: [], loading: false }),
+  saveListening: vi.fn(),
+  dismissInsight: vi.fn(),
+}))
+
 vi.mock('./lib/useMembers', () => ({
   useMembers: () => ({ members: [], loading: false, error: null }),
 }))

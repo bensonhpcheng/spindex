@@ -8,6 +8,7 @@ import RecordDetail from './pages/RecordDetail'
 import RecordEditor from './pages/RecordEditor'
 import Import from './pages/Import'
 import Covers from './pages/Covers'
+import Listening from './pages/Listening'
 import StatusBanner from './components/StatusBanner'
 import SyncNotice from './components/SyncNotice'
 import BackupNudge from './components/BackupNudge'
@@ -29,6 +30,7 @@ export default function App() {
               Home
             </NavLink>
             <NavLink to="/collection">Collection</NavLink>
+            <NavLink to="/listening">Listening</NavLink>
             <NavLink to="/members">Settings</NavLink>
             {!user.isAnonymous && (
               <button type="button" className="linklike nav-signout" onClick={() => void signOut()}>
@@ -55,6 +57,7 @@ export default function App() {
             <Route path="/members" element={<Members />} />
             <Route path="/import" element={<Import />} />
             <Route path="/covers" element={<Covers />} />
+            <Route path="/listening" element={<Listening />} />
             <Route path="/record/new" element={<RecordEditor />} />
             <Route path="/record/:id" element={<RecordDetail />} />
             <Route path="/record/:id/edit" element={<RecordEditor />} />
@@ -64,8 +67,8 @@ export default function App() {
 
       <footer>
         <small>
-          Album search and covers from Apple Music and the Cover Art Archive (MusicBrainz).
-          Spindex is not affiliated with either.
+          Album search and covers from Apple Music and the Cover Art Archive (MusicBrainz). Spindex
+          is not affiliated with either.
         </small>
       </footer>
     </div>

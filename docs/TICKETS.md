@@ -37,10 +37,10 @@ Ordered by personal value, not by original milestone. ✅ = done.
 | ✅ | **T-22** Import from Google Sheet | Getting records in | Done (ADR-040) | Download the sheet as CSV and import it |
 | ✅ | **T-21** Find covers + add by search (keyless) | Presentation, getting records in | Done: iTunes catalogue, MusicBrainz fallback | — |
 | ✅ | **T-23** No sign-in screen (ADR-042) | Everything | Done: silent sign-in, optional Google backup | Enable Anonymous sign-in in Firebase (SETUP §2.2 step 6) |
-| 1 | **T-19** Streaming-history import | What to buy next | Ready by the time the export arrives | Spotify export (requested 2026-12-13) |
-| 2 | **T-20** On repeat, not on shelf / On shelf, never played | What to buy next, rediscover | The payoff | — |
-| 3 | T-04 condition, T-09 wishlist | Buying | Condition already imports from the sheet; the legend comes here | — |
-| 4 | T-06 → T-08, T-13, T-15 Discogs | What is it worth? | Optional. Only for prices and pressings | Discogs + Cloudflare accounts |
+| ✅ | **T-19** Spotify export import | What to buy next | Done (ADR-043): zip as-is, albums via liked songs | Optional: request Extended streaming history for full album detail |
+| ✅ | **T-20** Listening page: on repeat / saved on Spotify / shelf by plays / top artists | What to buy next, rediscover | Done; top picks also on Home | — |
+| 1 | T-04 condition, T-09 wishlist | Buying | Condition already imports from the sheet; the legend comes here | — |
+| 2 | T-06 → T-08, T-13, T-15 Discogs | What is it worth? | Optional. Only for prices and pressings | Discogs + Cloudflare accounts |
 | ✕ | ~~T-17, T-18~~ Spotify login | — | Withdrawn (ADR-041) | — |
 
 The milestone groupings below are kept for history; this table is the order to build in.

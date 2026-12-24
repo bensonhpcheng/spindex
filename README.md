@@ -8,7 +8,7 @@ Its primary job is answering **"what do I own?"** — including while standing i
 
 **Live:** https://bensonhpcheng.github.io/spindex/ (deploys on every push to `main`).
 
-Record tracking, Google Sheet import, real cover lookup, offline "Do I own this?", install-to-home-screen, no sign-in screen, and the Listen on Spotify link are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
+Record tracking, Google Sheet import, Spotify listening insights, real cover lookup, offline "Do I own this?", install-to-home-screen, no sign-in screen, and the Listen on Spotify link are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
 
 ## Design constraint
 
@@ -47,7 +47,7 @@ Copy `.env.example` to `.env` and fill in the Firebase web config (docs/SETUP.md
 
 ## Milestones
 
-**Build order (single user, ADR-039–042):** Spotify history import → "on repeat, not on your shelf". Discogs prices come last and are optional. No Spotify login. The full table is in [`docs/TICKETS.md`](docs/TICKETS.md).
+**Build order (single user, ADR-039–043):** condition legend + wishlist next. Discogs prices come last and are optional. No Spotify login. The full table is in [`docs/TICKETS.md`](docs/TICKETS.md).
 
 Original milestones (history):
 

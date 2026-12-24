@@ -204,6 +204,12 @@ Architectural decision records and their rationale.
   - **Sign out is hidden for anonymous users:** signing out would abandon the collection with no way back.
   - **Known limit:** on iPhone, Safari and an installed home-screen app keep separate storage, so each gets its own silent identity. *Install first, then import inside the installed app* — or link Google in both. If anonymous sign-in is disabled in the console, the old sign-in screen appears as a fallback with instructions.
 
+- **ADR-043 (Basic Spotify export: albums via liked songs) — amends ADR-036:** The first real export was Spotify's **Account data**, not the Extended streaming history. Its `StreamingHistory_music_*.json` covers one year and has artist + track but **no album**.
+  - *Decision:* recover albums by joining each play to the liked songs in `YourLibrary.json`, which carry the album. On the owner's export this ties **34%** of listening time to an album. The rest still counts toward artist totals, which drive "Your shelf, by how much you play it" and "Top artists".
+  - *Consequences:* "On repeat" leans toward albums with liked songs on them. The page says so and suggests requesting the Extended history, which the same importer reads (album on every play, account lifetime) with no code change.
+  - *Privacy:* the importer takes the zip as-is but decompresses only `StreamingHistory_music_*`, `Streaming_History_Audio_*` and `YourLibrary.json`. Address, payment, message and search files are never opened. Firestore stores totals only (`accounts/{a}/listening/{memberId}`, ≤ 300 albums, ≤ 1,000 artists, ≤ 500 saved albums, ~80 KB), with shape limits in the rules.
+  - *Matching:* an album counts as owned when the artist matches and the title matches apart from an edition suffix ("50th Anniversary", "Deluxe", "Remastered"). *Led Zeppelin II* is not *Led Zeppelin*. "On repeat" needs at least 2 different songs, so one viral single does not read as a favourite album.
+
 ---
 
 ## Status

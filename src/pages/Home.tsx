@@ -8,6 +8,8 @@ import { filterRecords, sortRecords } from '../lib/records'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
 import EmptyShelf from '../components/EmptyShelf'
+import { useListening } from '../lib/listeningStore'
+import { buildInsights, hours } from '../lib/listening'
 
 /**
  * T-05's core scenario: standing in a record store, one bar of signal. The
@@ -19,6 +21,7 @@ export default function Home() {
   const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
   const [query, setQuery] = useState('')
+  const { docs: listening } = useListening(accountId)
 
   if (loading) return null
   if (records.length === 0) return <EmptyShelf />
@@ -62,12 +65,7 @@ export default function Home() {
                   {matches.slice(0, 8).map((r) => (
                     <li key={r.id}>
                       <Link to={`/record/${r.id}`} className="list-row">
-                        <Sleeve
-                          artist={r.artist}
-                          title={r.title}
-                          coverUrl={r.coverUrl}
-                          size="sm"
-                        />
+                        <Sleeve artist={r.artist} title={r.title} coverUrl={r.coverUrl} size="sm" />
                         <span className="list-main">
                           <span className="list-title">{r.title}</span>
                           <span className="list-artist">
@@ -100,6 +98,8 @@ export default function Home() {
         )}
       </div>
 
+      {listening[0] && <OnRepeat records={records} data={listening[0]} />}
+
       <div className="section-head">
         <h3>Recently added</h3>
         <Link to="/collection">See all {records.length} →</Link>
@@ -124,5 +124,40 @@ export default function Home() {
         ))}
       </ul>
     </section>
+  )
+}
+
+/** T-20 teaser: the top few "played a lot, not owned" albums. */
+function OnRepeat({
+  records,
+  data,
+}: {
+  records: Parameters<typeof buildInsights>[1]
+  data: Parameters<typeof buildInsights>[0] & { dismissed: string[] }
+}) {
+  const top = buildInsights(data, records, data.dismissed).onRepeat.slice(0, 8)
+  if (top.length === 0) return null
+  return (
+    <>
+      <div className="section-head">
+        <h3>On repeat, not on your shelf</h3>
+        <Link to="/listening">See all →</Link>
+      </div>
+      <ul className="shelf-row">
+        {top.map((a) => (
+          <li key={`${a.artist}-${a.album}`}>
+            <Link to="/listening" className="shelf-link">
+              <Sleeve artist={a.artist} title={a.album} />
+              <span className="shelf-title">{a.album}</span>
+              <span className="shelf-meta">
+                <span className="shelf-artist">
+                  {a.artist} · {hours(a.ms)}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

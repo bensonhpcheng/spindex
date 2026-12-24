@@ -303,3 +303,12 @@ export function findDuplicates<T extends Pick<CollectionRecord, 'artist' | 'titl
   if (!a || !t) return []
   return records.filter((r) => matchKey(r.artist) === a && matchKey(r.title) === t)
 }
+
+/** "Abbey Road (Remastered 2019)" → "abbey road". Edition noise is not part of the album's name. */
+export function coreTitle(title: string): string {
+  return matchKey(
+    title
+      .replace(/\s*[([].*?[)\]]\s*/g, ' ')
+      .replace(/\s+-\s+(single|ep|deluxe.*|remaster.*|\d{4} remaster.*)$/i, ''),
+  )
+}

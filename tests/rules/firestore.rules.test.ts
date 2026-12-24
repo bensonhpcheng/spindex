@@ -18,6 +18,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { buildNewRecord } from '../../src/lib/records'
+import { parseExport, summarize } from '../../src/lib/listening'
 
 const ALICE = 'alice-uid'
 const BOB = 'bob-uid'
@@ -218,7 +219,9 @@ describe('record and member shape limits', () => {
   it('accepts a record exactly as the app writes it, and an edit to it', async () => {
     const ref = doc(aliceDb(), 'accounts', ALICE, 'records', 'blue')
     await assertSucceeds(setDoc(ref, appRecord()))
-    await assertSucceeds(updateDoc(ref, { title: 'Blue (Remastered)', updatedAt: serverTimestamp() }))
+    await assertSucceeds(
+      updateDoc(ref, { title: 'Blue (Remastered)', updatedAt: serverTimestamp() }),
+    )
   })
 
   it('rejects unknown fields', async () => {
@@ -238,7 +241,10 @@ describe('record and member shape limits', () => {
 
   it('rejects a record with no artist', async () => {
     await assertFails(
-      setDoc(doc(aliceDb(), 'accounts', ALICE, 'records', 'noartist'), { ...appRecord(), artist: '' }),
+      setDoc(doc(aliceDb(), 'accounts', ALICE, 'records', 'noartist'), {
+        ...appRecord(),
+        artist: '',
+      }),
     )
   })
 
@@ -250,6 +256,56 @@ describe('record and member shape limits', () => {
         authUid: null,
         createdAt: serverTimestamp(),
       }),
+    )
+  })
+})
+
+describe('listening summaries (T-19)', () => {
+  const summary = () => ({
+    ...summarize(
+      parseExport([
+        {
+          name: 'StreamingHistory_music_0.json',
+          text: JSON.stringify([
+            {
+              endTime: '2026-01-01 10:00',
+              artistName: 'Eagles',
+              trackName: 'Desperado',
+              msPlayed: 200_000,
+            },
+          ]),
+        },
+        {
+          name: 'YourLibrary.json',
+          text: JSON.stringify({
+            tracks: [{ artist: 'Eagles', album: 'Desperado', track: 'Desperado' }],
+            albums: [],
+          }),
+        },
+      ]),
+    ),
+    dismissed: [],
+    importedAt: serverTimestamp(),
+  })
+
+  it('accepts a summary exactly as the app writes it, and a dismissal', async () => {
+    const ref = doc(aliceDb(), 'accounts', ALICE, 'listening', 'member-1')
+    await assertSucceeds(setDoc(ref, summary()))
+    await assertSucceeds(updateDoc(ref, { dismissed: ['eagles\u0000desperado'] }))
+  })
+
+  it('keeps it private to the account', async () => {
+    await assertSucceeds(
+      setDoc(doc(aliceDb(), 'accounts', ALICE, 'listening', 'member-1'), summary()),
+    )
+    await assertFails(getDoc(doc(bobDb(), 'accounts', ALICE, 'listening', 'member-1')))
+  })
+
+  it('rejects raw play-by-play data and oversized lists', async () => {
+    const ref = doc(aliceDb(), 'accounts', ALICE, 'listening', 'member-1')
+    await assertFails(setDoc(ref, { ...summary(), rawPlays: [] }))
+    await assertFails(
+      setDoc(ref, { ...summary(), albums: Array.from({ length: 301 }, () => ({ album: 'x' })) }),
     )
   })
 })

@@ -1,4 +1,6 @@
-import { matchKey } from './records'
+import { coreTitle, matchKey } from './records'
+
+export { coreTitle }
 
 /**
  * Cover art and album lookup with no API key and no login (ADR-041, T-21).
@@ -88,14 +90,6 @@ export async function searchMusicBrainz(
   }))
 }
 
-/** "Abbey Road (Remastered 2019)" → "abbey road". Edition noise is not part of the album's name. */
-export function coreTitle(title: string): string {
-  return matchKey(
-    title
-      .replace(/\s*[([].*?[)\]]\s*/g, ' ')
-      .replace(/\s+-\s+(single|ep|deluxe.*|remaster.*|\d{4} remaster.*)$/i, ''),
-  )
-}
 
 /**
  * Best candidate for a record, or null. The artist must match; the title may

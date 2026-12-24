@@ -75,6 +75,22 @@ service cloud.firestore {
           && optStr(d, 'artist', 200) && optStr(d, 'title', 200) && optStr(d, 'notes', 2000);
     }
 
+    // T-19: one listening summary per member — totals only, size-capped
+    // (listening.ts MAX_ALBUMS / MAX_ARTISTS / MAX_SAVED, with headroom).
+    function validListening(d) {
+      return d.keys().hasOnly([
+               'source', 'periodStart', 'periodEnd', 'totalMs', 'plays', 'albumCoverage',
+               'albums', 'artists', 'savedAlbums', 'dismissed', 'importedAt'])
+          && d.source in ['account-data', 'extended']
+          && str(d.periodStart, 32) && str(d.periodEnd, 32)
+          && d.totalMs is number && d.plays is int && d.albumCoverage is number
+          && d.albums is list && d.albums.size() <= 300
+          && d.artists is list && d.artists.size() <= 1000
+          && d.savedAlbums is list && d.savedAlbums.size() <= 500
+          && d.dismissed is list && d.dismissed.size() <= 1000
+          && optTime(d, 'importedAt');
+    }
+
     match /accounts/{accountId} {
       allow read: if ownsAccount(accountId);
 
@@ -101,6 +117,11 @@ service cloud.firestore {
       match /records/{recordId} {
         allow read, delete: if ownsAccount(accountId);
         allow create, update: if ownsAccount(accountId) && validRecord(request.resource.data);
+      }
+
+      match /listening/{memberId} {
+        allow read, delete: if ownsAccount(accountId);
+        allow create, update: if ownsAccount(accountId) && validListening(request.resource.data);
       }
 
       match /wishlist/{wishlistItemId} {

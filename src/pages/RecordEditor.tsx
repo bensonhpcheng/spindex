@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
@@ -9,6 +9,8 @@ import Icon from '../components/Icon'
 /** /record/new and /record/:id/edit. */
 export default function RecordEditor() {
   const { id } = useParams()
+  // T-20 "I bought it": /record/new?artist=…&title=… arrives prefilled.
+  const [params] = useSearchParams()
   const navigate = useNavigate()
   const { user } = useAuth()
   const accountId = user ? accountIdFor(user) : null
@@ -46,8 +48,8 @@ export default function RecordEditor() {
         others={existing ? records.filter((r) => r.id !== existing.id) : records}
         submitLabel={existing ? 'Save changes' : 'Add to collection'}
         initial={{
-          artist: existing?.artist ?? '',
-          title: existing?.title ?? '',
+          artist: existing?.artist ?? params.get('artist') ?? '',
+          title: existing?.title ?? params.get('title') ?? '',
           year: existing?.year?.toString() ?? '',
           ownerMemberId: existing?.ownerMemberId ?? defaultOwner,
           notes: existing?.notes ?? '',
