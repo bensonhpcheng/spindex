@@ -54,7 +54,7 @@ export default function Covers() {
         edition: r.edition,
         variant: r.variant,
         format: r.format,
-      })
+      }).catch(() => null) // busy or offline: shown as not found, the background pass retries
       setStatus((s) => ({ ...s, [id]: match ? { state: 'found', match } : { state: 'none' } }))
       if (i < ids.length - 1) await sleep(GAP_MS)
     }

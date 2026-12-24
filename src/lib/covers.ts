@@ -251,19 +251,27 @@ export async function findCover(
     }
   }
   // 2. The album, in the right edition: live for live, never live for studio.
+  let itunesFailed = false
   try {
     const hit = pickBest(await searchItunes(`${artist} ${title}`, 10, f), artist, title, want)
     if (hit) return hit
   } catch {
-    // fall through to MusicBrainz
+    itunesFailed = true // rate-limited or offline: fall through to MusicBrainz
   }
+  let mbFailed = false
   try {
     const hit = pickBest(await searchMusicBrainz(artist, title, f), artist, title, want)
     // Never offer a cover that would save as a dead link.
-    return hit && (await loads(hit.coverUrl)) ? hit : null
+    if (hit && (await loads(hit.coverUrl))) return hit
   } catch {
-    return null
+    mbFailed = true
   }
+  // ADR-052: "nothing found" only when a source actually answered. If iTunes
+  // refused (it rate-limits bursts) the answer is "try again later", which
+  // callers must not remember as a miss.
+  if (itunesFailed && (mbFailed || !navigator.onLine)) throw new Error('Cover search unavailable')
+  if (itunesFailed) throw new Error('iTunes unavailable; MusicBrainz had nothing')
+  return null
 }
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

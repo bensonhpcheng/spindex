@@ -140,8 +140,15 @@ describe('findCover', () => {
     expect(hit).toBeNull()
   })
 
-  it('returns null rather than throwing when both sources fail', async () => {
+  it('a refused search is "try later", not "no cover" (ADR-052)', async () => {
     const f = vi.fn(() => json({}, false))
+    await expect(findCover('X', 'Y', f as unknown as typeof fetch)).rejects.toThrow()
+  })
+
+  it('both sources answering with nothing is a real miss', async () => {
+    const f = vi.fn((url: string) =>
+      url.includes('itunes') ? json({ results: [] }) : json({ 'release-groups': [] }),
+    )
     expect(await findCover('X', 'Y', f as unknown as typeof fetch)).toBeNull()
   })
 })

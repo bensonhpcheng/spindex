@@ -10,8 +10,9 @@ import { matchKey } from './records'
  * answers remembered on this device so each album is searched once.
  */
 
-const STORE = 'spindex.coverCache'
-const GAP_MS = 3200
+// v2: v1 could hold misses that were really iTunes refusing a burst (ADR-052).
+const STORE = 'spindex.coverCache2'
+const GAP_MS = 4000 // 15 a minute: safely under iTunes' ~20
 /** A miss is retried after this long: catalogues grow. */
 export const MISS_RETRY_MS = 30 * 86_400_000
 const MAX_ENTRIES = 3000
@@ -117,9 +118,20 @@ export function useLookedUpCover(artist: string, title: string, enabled: boolean
   useEffect(() => {
     if (!enabled || !artist || !title) return
     let live = true
-    void lookupCover(artist, title).then((u) => live && setUrl(u))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const attempt = (n: number) =>
+      void lookupCover(artist, title).then((u) => {
+        if (!live) return
+        setUrl(u)
+        // ADR-052: a search that failed (not "no cover") is retried, a minute apart.
+        if (!u && cachedCover(artist, title) === undefined && n < 3) {
+          timer = setTimeout(() => attempt(n + 1), 60_000)
+        }
+      })
+    attempt(0)
     return () => {
       live = false
+      if (timer) clearTimeout(timer)
     }
   }, [artist, title, enabled])
   return url

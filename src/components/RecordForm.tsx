@@ -58,7 +58,9 @@ export default function RecordForm({
       edition: values.edition,
       variant: values.variant,
       format: values.format,
-    })
+    }).catch(() => undefined)
+    if (match === undefined)
+      return setCoverStatus('Cover search is busy or offline. Try again in a minute.')
     if (!match) return setCoverStatus('No cover found. Try uploading a photo.')
     setValues((v) => ({ ...v, coverUrl: match.coverUrl }))
     setCoverStatus(null)
