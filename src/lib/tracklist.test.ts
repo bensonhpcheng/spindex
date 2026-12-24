@@ -288,3 +288,23 @@ Love Dub
     expect(t.map((x) => x.pos)).toEqual(['2-1', '2-2', '3-1'])
   })
 })
+
+describe('a real Discogs copy, with links (ADR-053)', () => {
+  it('keeps the names, drops the links', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const text = readFileSync(resolve(process.cwd(), 'src/lib/fixtures/discogs-paste.txt'), 'utf8')
+    for (const various of [true, false]) {
+      expect(parseTracklist(text, various).map((t) => [t.pos, t.artist, t.title, t.ms])).toEqual([
+        ['A1', 'Bishop Lamont, Maker', 'Green and Money (Good Woman Remix)', 240_000],
+        ['A2', 'Eamon', 'Good News', 154_000],
+        ['A3', 'Karl Hector & The Malcouns', 'Omebele (Makossa)', 280_000],
+        ['B3', "L'Trimm", 'Cars That Go Boom', 236_000],
+        ['B5', "Roc 'C'", 'Oxstanding', 257_000],
+        ['C3', 'Benny Sings, Cola Boyy, Mocky, Marc Rebillet', 'Beat 100', 151_000],
+        ['C5', 'Family Tree', 'Come And Get Your Love', 224_000],
+        ['D2', 'Karriem Riggins', 'Summer Madness S.A.', 125_000],
+      ])
+    }
+  })
+})

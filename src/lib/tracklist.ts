@@ -65,8 +65,17 @@ const ARTIST_DASH = /\s*[–—]\s+|\s+-\s+/
 /** Only the typographic dash: strong enough evidence of "Artist – Title" on its own. */
 const STRONG_DASH = /\s*[–—]\s+/
 
-const QUOTES = `"'“”„‘’«»`
-const unquote = (s: string) => s.replace(new RegExp(`^[${QUOTES}]+|[${QUOTES}]+$`, 'g'), '').trim()
+/**
+ * Strips quotes around a title, even an unclosed one ("“Help Me"). Single
+ * quotes go only when they wrap the whole thing, so Roc 'C' and L'Trimm stay.
+ */
+const unquote = (s: string) => {
+  let t = s.trim()
+  const single = /^['‘’]/.test(t) && /['‘’]$/.test(t)
+  t = t.replace(/^["“”„«»]+|["“”„«»]+$/g, '').trim()
+  if (single) t = t.slice(1, -1).trim()
+  return t
+}
 
 /** Discogs marks name variants with * and same-name artists with (2), (12)… */
 const cleanArtist = (s: string) =>
@@ -109,6 +118,10 @@ const TIME_ONLY = /^\(?\d{1,2}:[0-5]\d\)?$/
  */
 export function normalizeTracklistLines(text: string): string[] {
   let lines = text
+    // Copied as rich text, Discogs names arrive as links: "[Eamon](https://…)" or
+    // "Eamon <https://…>". Keep the name, drop the address.
+    .replace(/\[([^\]\n]*)\]\((?:https?:)?[^)\s]*\)/g, '$1')
+    .replace(/\s*<https?:[^>\s]*>/g, '')
     .split(/\r?\n/)
     .map((l) =>
       l
