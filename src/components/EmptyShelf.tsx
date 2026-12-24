@@ -22,6 +22,9 @@ export default function EmptyShelf() {
       <p className="empty-alt">
         Already keep a list? <Link to="/import">Import your Google Sheet</Link>
       </p>
+      <p className="empty-alt">
+        Have your Spotify data? <Link to="/listening">Upload my_spotify_data.zip</Link>
+      </p>
     </section>
   )
 }

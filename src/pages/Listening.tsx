@@ -70,6 +70,10 @@ export default function Listening() {
 
   async function onFiles(list: FileList | null) {
     if (!list?.length) return
+    if (!activeMemberId) {
+      setMessage('Still loading your collection — try again in a moment.')
+      return
+    }
     setBusy(true)
     setMessage(null)
     try {
