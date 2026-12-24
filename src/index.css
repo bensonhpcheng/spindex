@@ -2590,3 +2590,22 @@ body.station main {
   gap: 0.5rem;
   margin-bottom: 0.6rem;
 }
+
+/* ── This device (ADR-052) ─────────────────────────────────────────────── */
+
+.device-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0;
+  font-size: 0.92rem;
+}
+
+.device-facts dt {
+  color: var(--muted);
+}
+
+.device-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

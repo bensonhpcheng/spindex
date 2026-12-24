@@ -1,11 +1,25 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execSync } from 'node:child_process'
+
+/** Shown in Settings so two devices can be compared ("is this one up to date?"). */
+const version = (() => {
+  try {
+    return execSync('git rev-parse --short HEAD').toString().trim()
+  } catch {
+    return 'dev'
+  }
+})()
 
 // base: '/spindex/' — GitHub Pages serves from the repo subpath (T-01A).
 // Client routing uses a hash router, so no SPA fallback is needed on Pages.
 export default defineConfig({
   base: '/spindex/',
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __BUILT_AT__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     // T-01B: installable PWA. The service worker precaches the whole app shell,
@@ -13,6 +27,9 @@ export default defineConfig({
     // Firestore's own persistent cache (SPEC §4.2), not from the service worker.
     VitePWA({
       registerType: 'autoUpdate',
+      // Registered in src/lib/pwa.ts, which also checks for updates whenever the
+      // app comes back to the foreground (an iPhone Home Screen app rarely reloads).
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'Spindex',
@@ -27,7 +44,12 @@ export default defineConfig({
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          {
+            src: 'icons/maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
         ],
       },
       workbox: {
@@ -43,7 +65,11 @@ export default defineConfig({
               cacheName: 'covers',
               // Cross-origin covers are opaque; Chrome counts each as ~7 MB of quota,
               // and that quota is shared with Firestore's offline copy.
-              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90, purgeOnQuotaError: true },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+                purgeOnQuotaError: true,
+              },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

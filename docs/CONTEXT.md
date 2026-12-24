@@ -248,6 +248,10 @@ Architectural decision records and their rationale.
   - *Exclusive / limited with details:* first searches MusicBrainz *releases* (not release groups) for the album in that format, and picks the pressing whose disambiguation, packaging or label shares words with the details ("Rough Trade", "splatter"; generic words like "exclusive", "vinyl", "limited" are ignored). It uses that release's Cover Art Archive image if it loads, else the album's usual cover.
   - *Cache:* the key includes edition, details and format, so the same album as a plain LP and as an exclusive are separate answers.
   - *Editing:* changing a record's edition or details re-runs the search, unless the cover is your photo, generated art chosen on purpose, or a cover picked in that same edit.
+- **ADR-052 (Devices out of step):** Owner report, 2026-12-24: "PC and iOS web app don't sync readily; old saves on the PC don't have the new fields."
+  - *Causes:* (1) a PC tab or iPhone Home Screen app kept running the version it first loaded. The service worker only looks for updates on a full page load, which those rarely do. (2) The iPhone Home Screen app keeps its own storage, separate from Safari, so it is a separate anonymous account until Sync with Google is done inside it. (3) Rules older than the app reject writes with new fields (permission-denied), which Firestore rolls back quietly.
+  - *Fixes:* the app registers its own service worker (`src/lib/pwa.ts`, autoUpdate: a new version installs and reloads) and checks for updates on every return to the foreground and hourly. Settings → **This device** shows the sync state (from snapshot metadata, no extra reads), the account, the collection code and record count (two devices match when the code matches), the app version and build time, and a Check for update button. A permission-denied save now says the rules are likely out of date.
+  - *Backfill:* once a device runs this version, ADR-050's backfill gives older records their new fields; the form already shows Edition on every record (missing reads as Standard).
 
 ---
 

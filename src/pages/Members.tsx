@@ -5,6 +5,7 @@ import { useMembers } from '../lib/useMembers'
 import { addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 import SharingCard from '../components/SharingCard'
+import DeviceCheck from '../components/DeviceCheck'
 import { TemplateDownload } from './Import'
 
 export default function Members() {
@@ -103,6 +104,8 @@ export default function Members() {
           </>
         )}
       </div>
+
+      <DeviceCheck />
 
       <SharingCard members={members} />
 

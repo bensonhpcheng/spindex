@@ -29,7 +29,13 @@ import type { CollectionRecord, ImportExtras, RecordInput } from './records'
 
 function report(action: string) {
   return (err: unknown) =>
-    reportSyncError(`Couldn’t ${action}. It was not saved — please try again.`, err)
+    reportSyncError(
+      (err as { code?: string } | null)?.code === 'permission-denied'
+        ? // ADR-052: almost always rules older than the app (a new field they don't know).
+          `Couldn’t ${action}: the database refused it. Its rules are likely out of date — re-publish firestore.rules in the Firebase console.`
+        : `Couldn’t ${action}. It was not saved — please try again.`,
+      err,
+    )
 }
 
 /** Returns the new record's ID synchronously so the UI can navigate to it. */
@@ -150,6 +156,10 @@ interface RecordsState {
   records: CollectionRecord[]
   loading: boolean
   error: string | null
+  /** ADR-052: true while showing this device's offline copy, before the cloud answers. */
+  fromCache?: boolean
+  /** Changes made here that the cloud hasn't confirmed yet. */
+  pending?: boolean
 }
 
 const RecordsContext = createContext<RecordsState | null>(null)
@@ -172,6 +182,9 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     setState({ records: [], loading: true, error: null })
     return onSnapshot(
       recordsRef(accountId),
+      // Metadata changes too (no extra reads), so Settings can say whether this
+      // device is in step with the cloud (ADR-052).
+      { includeMetadataChanges: true },
       // Pending writes report createdAt as null instead of a placeholder.
       (snap) =>
         setState({
@@ -180,6 +193,8 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
           ),
           loading: false,
           error: null,
+          fromCache: snap.metadata.fromCache,
+          pending: snap.metadata.hasPendingWrites,
         }),
       () => setState({ records: [], loading: false, error: 'Could not load your collection.' }),
     )

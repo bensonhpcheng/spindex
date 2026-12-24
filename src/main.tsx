@@ -5,6 +5,9 @@ import App from './App'
 import { AuthProvider } from './lib/AuthContext'
 import { RecordsProvider } from './lib/recordsStore'
 import './index.css'
+import { startUpdates } from './lib/pwa'
+
+startUpdates()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
