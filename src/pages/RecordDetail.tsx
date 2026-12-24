@@ -8,6 +8,7 @@ import { deleteRecord, useRecords } from '../lib/recordsStore'
 import { spotifySearchUrl } from '../lib/spotify'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
+import Tracklist from '../components/Tracklist'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
@@ -137,6 +138,7 @@ export default function RecordDetail() {
           </div>
         </div>
       </div>
+      <Tracklist accountId={accountId!} record={record} />
     </article>
   )
 }

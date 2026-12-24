@@ -2,7 +2,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
-import { addRecord, setCover, updateRecord, useRecords } from '../lib/recordsStore'
+import { addRecord, setCover, setTracks, updateRecord, useRecords } from '../lib/recordsStore'
+import { findTracklist } from '../lib/tracklist'
 import { findCover } from '../lib/covers'
 import RecordForm from '../components/RecordForm'
 import Icon from '../components/Icon'
@@ -70,6 +71,10 @@ export default function RecordEditor() {
                 .then((match) => match && setCover(accountId, newId, match.coverUrl))
                 .catch(() => undefined)
             }
+            // ADR-047: and its tracklist, so a compilation is searchable by every artist on it.
+            void findTracklist(input.artist, input.title, input.format ?? 'vinyl')
+              .then((tracks) => tracks && setTracks(accountId, newId, tracks))
+              .catch(() => undefined)
             navigate(`/record/${newId}`, { replace: true })
           }
         }}

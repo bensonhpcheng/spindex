@@ -54,6 +54,8 @@ export interface CollectionRecord {
   /** ADR-046: turntable plays logged from Now Spinning. Absent until the first play. */
   playCount?: number
   lastPlayedAt?: Timestamp | null
+  /** ADR-047: tracklist, found automatically or typed in. Absent until set. */
+  tracks?: { pos: string; title: string; artist: string | null; ms: number | null }[] | null
 }
 
 /** Fields the T-03 form edits. Everything else is set once at creation. */
@@ -260,16 +262,36 @@ export function filterByFormat<T extends { format?: Format }>(
 }
 
 /** Every whitespace-separated term must appear in artist or title. */
-export function filterRecords<T extends Pick<CollectionRecord, 'artist' | 'title'>>(
-  records: readonly T[],
-  query: string,
-): T[] {
+export function filterRecords<
+  T extends Pick<CollectionRecord, 'artist' | 'title'> & Pick<Partial<CollectionRecord>, 'tracks'>,
+>(records: readonly T[], query: string): T[] {
   const terms = normalize(query).split(/\s+/).filter(Boolean)
   if (terms.length === 0) return [...records]
   return records.filter((r) => {
     const haystack = normalize(`${r.artist} ${r.title}`)
-    return terms.every((term) => haystack.includes(term))
+    if (terms.every((term) => haystack.includes(term))) return true
+    // ADR-047: "Hendrix" finds the Woodstock compilation he's on.
+    return (r.tracks ?? []).some((t) => {
+      const track = normalize(`${t.artist ?? r.artist} ${t.title}`)
+      return terms.every((term) => track.includes(term))
+    })
   })
+}
+
+/** The track a search matched inside a record's tracklist, when the album itself didn't match. */
+export function matchingTrack<
+  T extends Pick<CollectionRecord, 'artist' | 'title'> & Pick<Partial<CollectionRecord>, 'tracks'>,
+>(record: T, query: string): NonNullable<CollectionRecord['tracks']>[number] | null {
+  const terms = normalize(query).split(/\s+/).filter(Boolean)
+  if (terms.length === 0) return null
+  const albumText = normalize(`${record.artist} ${record.title}`)
+  if (terms.every((term) => albumText.includes(term))) return null
+  return (
+    (record.tracks ?? []).find((t) => {
+      const track = normalize(`${t.artist ?? record.artist} ${t.title}`)
+      return terms.every((term) => track.includes(term))
+    }) ?? null
+  )
 }
 
 // ── Collection stats ─────────────────────────────────────────────────────────

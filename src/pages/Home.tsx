@@ -4,7 +4,7 @@ import { useAuth } from '../lib/AuthContext'
 import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
-import { filterRecords, sortRecords } from '../lib/records'
+import { FORMAT_LABELS, filterRecords, matchingTrack, sortRecords } from '../lib/records'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
 import EmptyShelf from '../components/EmptyShelf'
@@ -71,7 +71,14 @@ export default function Home() {
                           <span className="list-artist">
                             {r.artist}
                             {r.year ? ` · ${r.year}` : ''}
+                            {r.format !== 'vinyl' ? ` · ${FORMAT_LABELS[r.format]}` : ''}
                           </span>
+                          {matchingTrack(r, q) && (
+                            <span className="list-track">
+                              ♪ {matchingTrack(r, q)!.pos} {matchingTrack(r, q)!.artist ?? r.artist}{' '}
+                              – {matchingTrack(r, q)!.title}
+                            </span>
+                          )}
                         </span>
                         {showOwners && member(r.ownerMemberId) && (
                           <span className="owner-tag">

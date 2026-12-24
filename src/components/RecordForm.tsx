@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
 import { findCover } from '../lib/covers'
+import { VARIOUS, isVarious } from '../lib/tracklist'
 import { isDataCover, photoToCover } from '../lib/coverImage'
 import { FORMAT_LABELS, OFFERED_FORMATS, findDuplicates, validateRecord } from '../lib/records'
 import type { CollectionRecord, RecordFormValues, RecordInput } from '../lib/records'
@@ -156,8 +157,17 @@ export default function RecordForm({
             autoComplete="off"
             autoFocus
             placeholder="Joni Mitchell"
+            disabled={isVarious(values.artist)}
           />
         </Field>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={isVarious(values.artist)}
+            onChange={(e) => set('artist')(e.target.checked ? VARIOUS : '')}
+          />
+          Various artists (a compilation or soundtrack)
+        </label>
 
         <Field label="Title" error={errors.title}>
           <input

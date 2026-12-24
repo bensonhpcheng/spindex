@@ -117,6 +117,18 @@ export function undoPlay(
   void batch.commit().catch(report('undo the play'))
 }
 
+/** ADR-047: replace the record's tracklist (null clears it). */
+export function setTracks(
+  accountId: string,
+  recordId: string,
+  tracks: NonNullable<CollectionRecord['tracks']> | null,
+): void {
+  void updateDoc(doc(recordsRef(accountId), recordId), {
+    tracks,
+    updatedAt: serverTimestamp(),
+  }).catch(report('save the tracklist'))
+}
+
 export function deleteRecord(accountId: string, recordId: string): void {
   void deleteDoc(doc(recordsRef(accountId), recordId)).catch(report('delete the record'))
 }

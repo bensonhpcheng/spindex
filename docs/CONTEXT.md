@@ -223,6 +223,12 @@ Architectural decision records and their rationale.
   - *Shown so far:* play count and last-played date on the record page, play count on each Spin tile, and a "Most played" sort in Collection. Stats page (cost per play, calendar, vinyl vs Spotify) comes next.
   - *Cost:* 2 writes per play; even 50 plays a day is 0.5% of Spark's 20k daily writes.
 
+- **ADR-047 (Tracklists and various-artists records):** Owner request, 2026-12-24.
+  - *Tracklist:* stored on the record as `tracks` [{pos, title, artist|null, ms|null}], max 150 (rules: `optList(tracks, 150)`). **Find automatically** tries MusicBrainz first: a release search filtered by the record's format (vinyl/CD), then the release lookup (1.1 s apart, per its rate limit). It keeps printed vinyl positions (A1, B2), so sides group correctly. iTunes search + lookup is the fallback (CD/digital order, disc-track as "2-4"). New records look theirs up in the background, like covers. **Type it in** takes one track per line, with "Side A" headers, "1." or "A1" numbering, "Artist – Title" on compilations and optional 3:45 times. The editor round-trips its own text.
+  - *Various artists:* a form checkbox sets the artist to "Various Artists" (`isVarious` also accepts "Various", "V.A."). Per-track artists are shown, and kept only when they differ from the album artist.
+  - *Search:* `filterRecords` also matches tracks, so "Hendrix" finds a Woodstock compilation. Home shows the matching track under the album (♪ A1 Jimi Hendrix – Purple Haze).
+  - *Not done:* real MusicBrainz/iTunes responses are untested from the build sandbox (hosts blocked). Tests use their documented response shapes.
+
 ---
 
 ## Status

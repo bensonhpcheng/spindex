@@ -350,3 +350,12 @@ describe('turntable plays (ADR-046)', () => {
     )
   })
 })
+
+describe('tracklists (ADR-047)', () => {
+  it('saves a tracklist on a record, and refuses an absurdly long one', async () => {
+    const ref = doc(aliceDb(), 'accounts', ALICE, 'records', 'record-1')
+    const track = { pos: 'A1', title: 'Purple Haze', artist: 'Jimi Hendrix', ms: 171000 }
+    await assertSucceeds(updateDoc(ref, { tracks: [track], updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(ref, { tracks: Array.from({ length: 151 }, () => track) }))
+  })
+})
