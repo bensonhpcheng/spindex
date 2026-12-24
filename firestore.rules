@@ -53,7 +53,7 @@ service cloud.firestore {
           && (!('year' in d) || d.year == null || (d.year is int && d.year >= 1800 && d.year <= 2200))
           && (!('format' in d) || d.format in ['vinyl', 'cd', 'cassette'])
           && (!('pricePaid' in d) || d.pricePaid == null || d.pricePaid is number)
-          && optStr(d, 'coverUrl', 2048) && optStr(d, 'notes', 2000)
+          && optStr(d, 'coverUrl', 180000) && optStr(d, 'notes', 2000)
           && optStr(d, 'discogsReleaseId', 32) && optStr(d, 'label', 300)
           && optStr(d, 'catalogNo', 100) && optStr(d, 'matrix', 300)
           && optGrade(d, 'condition') && optGrade(d, 'conditionMedia') && optGrade(d, 'conditionSleeve')

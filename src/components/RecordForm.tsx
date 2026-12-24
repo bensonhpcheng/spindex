@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
+import { findCover } from '../lib/covers'
+import { isDataCover, photoToCover } from '../lib/coverImage'
 import { findDuplicates, validateRecord } from '../lib/records'
 import type { CollectionRecord, RecordFormValues, RecordInput } from '../lib/records'
 import type { Member } from '../lib/types'
@@ -25,6 +27,7 @@ export default function RecordForm({
   onCancel,
 }: RecordFormProps) {
   const [values, setValues] = useState(initial)
+  const [coverStatus, setCoverStatus] = useState<string | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof RecordFormValues, string>>>({})
 
   const set = (key: keyof RecordFormValues) => (value: string) =>
@@ -32,6 +35,29 @@ export default function RecordForm({
 
   const owner = members.find((m) => m.id === values.ownerMemberId)
   const dupes = findDuplicates(others, values.artist, values.title)
+
+  async function autoCover() {
+    if (!values.artist.trim() || !values.title.trim()) {
+      return setCoverStatus('Fill in artist and title first.')
+    }
+    setCoverStatus('Searching…')
+    const match = await findCover(values.artist, values.title)
+    if (!match) return setCoverStatus('No cover found. Try uploading a photo.')
+    setValues((v) => ({ ...v, coverUrl: match.coverUrl }))
+    setCoverStatus(null)
+  }
+
+  async function uploadCover(file: File | undefined) {
+    if (!file) return
+    setCoverStatus('Preparing photo…')
+    try {
+      const coverUrl = await photoToCover(file)
+      setValues((v) => ({ ...v, coverUrl }))
+      setCoverStatus(null)
+    } catch {
+      setCoverStatus('That photo could not be used. Try a JPEG or PNG.')
+    }
+  }
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -65,18 +91,46 @@ export default function RecordForm({
             }))
           }
         />
-        {values.coverUrl && (
-          <p className="cover-chosen">
-            Using the found cover.{' '}
-            <button
-              type="button"
-              className="linklike"
-              onClick={() => setValues((v) => ({ ...v, coverUrl: '' }))}
-            >
-              Remove
+        <div className="cover-picker">
+          <span className="cover-picker-label">
+            Cover:{' '}
+            {values.coverUrl
+              ? isDataCover(values.coverUrl)
+                ? 'your photo'
+                : 'found online'
+              : 'generated art'}
+          </span>
+          <div className="cover-picker-actions">
+            <button type="button" className="btn btn-sm" onClick={() => void autoCover()}>
+              Find automatically
             </button>
-          </p>
-        )}
+            <label className="btn btn-sm file-btn">
+              Upload photo
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  void uploadCover(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            {values.coverUrl && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setValues((v) => ({ ...v, coverUrl: '' }))}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+          {coverStatus && (
+            <p className="muted small" role="status">
+              {coverStatus}
+            </p>
+          )}
+        </div>
 
         <Field label="Artist" error={errors.artist}>
           <input

@@ -1950,3 +1950,25 @@ a.icon-btn {
   margin-top: auto;
   padding-top: 0.5rem;
 }
+
+/* Cover picker on the add/edit form */
+.cover-picker {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.cover-picker-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.cover-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.cover-picker p {
+  margin: 0;
+}

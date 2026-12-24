@@ -167,8 +167,8 @@ export function validateRecord(
       year,
       ownerMemberId: values.ownerMemberId,
       notes: notes || null,
-      // Only https image URLs; anything else is dropped rather than stored.
-      coverUrl: /^https:\/\//.test(values.coverUrl ?? '') ? values.coverUrl!.trim() : null,
+      // https links or small uploaded photos; anything else is dropped rather than stored.
+      coverUrl: acceptableCover(values.coverUrl),
     },
   }
 }
@@ -187,11 +187,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
 
 /** Lowercase, strip accents — "Björk" matches "bjork", "Sigur Rós" matches "ros". */
 export function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim()
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 }
 
 /** Record-shop convention: "The Beatles" files under B. */
@@ -311,4 +307,17 @@ export function coreTitle(title: string): string {
       .replace(/\s*[([].*?[)\]]\s*/g, ' ')
       .replace(/\s+-\s+(single|ep|deluxe.*|remaster.*|\d{4} remaster.*)$/i, ''),
   )
+}
+
+/** Largest stored data URL, in characters. Mirrors firestore.rules. */
+export const MAX_COVER_DATA = 180_000
+
+export const isDataCover = (url: string) => /^data:image\/(jpeg|png|webp);base64,/.test(url)
+
+/** https links (found covers) or small inline images (uploaded photos). Anything else is dropped. */
+export function acceptableCover(url: string | null | undefined): string | null {
+  const u = (url ?? '').trim()
+  if (/^https:\/\//.test(u) && u.length <= 2048) return u
+  if (isDataCover(u) && u.length <= MAX_COVER_DATA) return u
+  return null
 }

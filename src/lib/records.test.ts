@@ -62,7 +62,13 @@ describe('buildRecordUpdate', () => {
 })
 
 describe('validateRecord', () => {
-  const ok = { artist: ' Joni Mitchell ', title: 'Blue', year: '1971', ownerMemberId: 'm1', notes: '' }
+  const ok = {
+    artist: ' Joni Mitchell ',
+    title: 'Blue',
+    year: '1971',
+    ownerMemberId: 'm1',
+    notes: '',
+  }
 
   it('trims and converts', () => {
     expect(validateRecord(ok, 2026)).toEqual({ ok: true, input })
@@ -81,12 +87,14 @@ describe('validateRecord', () => {
   it('requires artist, title and owner', () => {
     const result = validateRecord({ ...ok, artist: ' ', title: '', ownerMemberId: '' })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(['artist', 'ownerMemberId', 'title'])
+    if (!result.ok)
+      expect(Object.keys(result.errors).sort()).toEqual(['artist', 'ownerMemberId', 'title'])
   })
 })
 
 describe('sortRecords', () => {
-  const titles = (key: Parameters<typeof sortRecords>[1]) => sortRecords(shelf, key).map((r) => r.title)
+  const titles = (key: Parameters<typeof sortRecords>[1]) =>
+    sortRecords(shelf, key).map((r) => r.title)
 
   it('files "The Beatles" under B, like a record shop', () => {
     expect(sortableName('The Beatles')).toBe('beatles')
@@ -168,7 +176,9 @@ describe('sleeveArt', () => {
   })
 
   it('gives different records different sleeves', () => {
-    expect(sleeveArt('Joni Mitchell', 'Blue')).not.toEqual(sleeveArt('Joni Mitchell', 'Court and Spark'))
+    expect(sleeveArt('Joni Mitchell', 'Blue')).not.toEqual(
+      sleeveArt('Joni Mitchell', 'Court and Spark'),
+    )
   })
 
   it('stays in range', () => {
@@ -192,5 +202,21 @@ describe('spotifySearchUrl', () => {
     expect(spotifySearchUrl('Simon & Garfunkel', '"Bookends"')).toBe(
       'https://open.spotify.com/search/Simon%20%26%20Garfunkel%20Bookends',
     )
+  })
+})
+
+describe('cover validation', () => {
+  it('keeps https links and small uploaded photos, drops anything else', async () => {
+    const { validateRecord } = await import('./records')
+    const base = { artist: 'A', title: 'B', year: '', ownerMemberId: 'm', notes: '' }
+    const check = (coverUrl: string) => {
+      const r = validateRecord({ ...base, coverUrl } as never)
+      return r.ok ? r.input.coverUrl : 'invalid'
+    }
+    expect(check('https://example.com/a.jpg')).toBe('https://example.com/a.jpg')
+    expect(check('data:image/jpeg;base64,AAAA')).toBe('data:image/jpeg;base64,AAAA')
+    expect(check('javascript:alert(1)')).toBeNull()
+    expect(check('data:text/html;base64,AAAA')).toBeNull()
+    expect(check('data:image/jpeg;base64,' + 'A'.repeat(200_000))).toBeNull()
   })
 })

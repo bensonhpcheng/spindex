@@ -2,7 +2,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
-import { addRecord, updateRecord, useRecords } from '../lib/recordsStore'
+import { addRecord, setCover, updateRecord, useRecords } from '../lib/recordsStore'
+import { findCover } from '../lib/covers'
 import RecordForm from '../components/RecordForm'
 import Icon from '../components/Icon'
 
@@ -62,6 +63,12 @@ export default function RecordEditor() {
             navigate(`/record/${existing.id}`, { replace: true })
           } else {
             const newId = addRecord(accountId, input)
+            // No cover chosen: look one up in the background and fill it in if found.
+            if (!input.coverUrl) {
+              void findCover(input.artist, input.title)
+                .then((match) => match && setCover(accountId, newId, match.coverUrl))
+                .catch(() => undefined)
+            }
             navigate(`/record/${newId}`, { replace: true })
           }
         }}

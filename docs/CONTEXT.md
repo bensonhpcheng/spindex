@@ -210,6 +210,8 @@ Architectural decision records and their rationale.
   - *Privacy:* the importer takes the zip as-is but decompresses only `StreamingHistory_music_*`, `Streaming_History_Audio_*` and `YourLibrary.json`. Address, payment, message and search files are never opened. Firestore stores totals only (`accounts/{a}/listening/{memberId}`, ≤ 300 albums, ≤ 1,000 artists, ≤ 500 saved albums, ~80 KB), with shape limits in the rules.
   - *Matching:* an album counts as owned when the artist matches and the title matches apart from an edition suffix ("50th Anniversary", "Deluxe", "Remastered"). *Led Zeppelin II* is not *Led Zeppelin*. "On repeat" needs at least 2 different songs, so one viral single does not read as a favourite album.
 
+- **ADR-044 (Cover photos without Storage):** Covers can be uploaded from a photo, still at zero cost. The browser centre-crops it square, scales it to ≤ 600 px and re-encodes it as JPEG until it is ≤ 180,000 characters. It is stored as a data URL in `coverUrl` (rules: `optStr(coverUrl, 180000)`; `acceptableCover` accepts only https links or `data:image/(jpeg|png|webp)`). The form also offers **Find automatically** (iTunes → MusicBrainz), and a new record saved without a cover is looked up in the background. *Trade-off:* each uploaded cover adds ~50–160 KB to the record listener's first load; fine at a few hundred records, and Spark counts reads per document, not bytes.
+
 ---
 
 ## Status
