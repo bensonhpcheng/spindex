@@ -2476,3 +2476,49 @@ body.station main {
   color: var(--text);
   resize: vertical;
 }
+
+/* ── Sharing (ADR-048) ─────────────────────────────────────────────────── */
+
+.share-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.share-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.share-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.invite-link {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.invite-link input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.join {
+  max-width: 34rem;
+  margin: 2rem auto;
+}

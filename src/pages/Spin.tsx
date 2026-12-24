@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Timestamp } from 'firebase/firestore'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { logPlay, undoPlay, useRecords } from '../lib/recordsStore'
 import { playTotals, recentRepeat, recentlyPlayed, spinRack } from '../lib/spins'
 import type { CollectionRecord } from '../lib/records'
+import { myMemberId } from '../lib/me'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
 
@@ -65,8 +65,7 @@ function useStationMode(): [boolean, (on: boolean) => void] {
  * one tap logs a play, Undo for ten seconds, double taps caught.
  */
 export default function Spin() {
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { user, accountId } = useAuth()
   const { members } = useMembers(accountId)
   const { records, loading } = useRecords()
   const [query, setQuery] = useState('')
@@ -76,7 +75,10 @@ export default function Spin() {
   const timer = useRef<number | undefined>(undefined)
   useWakeLock()
 
-  const listener = members.find((m) => m.id === memberId) ?? members[0]
+  const listener =
+    members.find((m) => m.id === memberId) ??
+    members.find((m) => m.id === myMemberId(members, user?.uid, accountId)) ??
+    members[0]
   const setMember = (id: string) => {
     localStorage.setItem('spindex.spinMember', id)
     setMemberIdState(id)

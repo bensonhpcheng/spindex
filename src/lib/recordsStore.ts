@@ -17,7 +17,6 @@ import { recordsRef } from './accounts'
 import { buildNewRecord, buildRecordUpdate } from './records'
 import { reportSyncError } from './syncErrors'
 import { useAuth } from './AuthContext'
-import { accountIdFor } from './accounts'
 import type { CollectionRecord, ImportExtras, RecordInput } from './records'
 
 /*
@@ -148,8 +147,7 @@ const RecordsContext = createContext<RecordsState | null>(null)
  * happen in memory, so they cost zero Firestore reads and work offline.
  */
 export function RecordsProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { accountId } = useAuth()
   const [state, setState] = useState<RecordsState>({ records: [], loading: true, error: null })
 
   useEffect(() => {

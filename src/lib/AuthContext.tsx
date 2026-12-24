@@ -14,15 +14,34 @@ import {
 import type { OAuthCredential, User } from 'firebase/auth'
 import { auth } from './firebase'
 import { reportSyncError } from './syncErrors'
+import { doc, getDoc } from 'firebase/firestore'
 import {
+  accessRef,
+  cachedAccountId,
   copyIntoAccount,
   ensureAccount,
+  forgetJoinedAccount,
+  joinAccount,
+  readInvite,
+  removeAccess,
   renameDefaultMember,
+  resolveAccountId,
   snapshotLocalCollection,
 } from './accounts'
 
 interface AuthState {
   user: User | null
+  /**
+   * ADR-048: the collection this device works in. The user's own (uid), or a
+   * shared one they joined by invite. Null until signed in.
+   */
+  accountId: string | null
+  /** True when accountId is someone else's collection this user joined. */
+  joined: boolean
+  /** Sign in with Google if needed, then join the collection the invite is for. */
+  joinWithInvite: (accountId: string, code: string) => Promise<'joined' | 'invalid' | 'failed'>
+  /** Leave a shared collection and go back to this user's own. */
+  leaveShared: () => Promise<void>
   /** True until the first onAuthStateChanged fires — avoids a sign-in flash on reload. */
   loading: boolean
   error: string | null
@@ -77,6 +96,7 @@ function readableAuthError(err: unknown): string {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
+  const [accountId, setAccountId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   // A ref, not state: Settings calls switchToExisting right after linkGoogle,
@@ -91,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // anonymous uid is persisted, so this happens once per browser.
       if (!nextUser) {
         setUser(null)
+        setAccountId(null)
         signInAnonymously(auth).catch((err) => {
           setError(readableAuthError(err))
           setLoading(false) // fall back to the sign-in screen
@@ -98,6 +119,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       setUser(nextUser)
+      // Paint from the last known account at once; confirm it in the background.
+      setAccountId(cachedAccountId(nextUser.uid))
+      void resolveAccountId(nextUser)
+        .then(setAccountId)
+        .catch(() => undefined)
       setLoading(false)
       // Ask the browser not to evict this origin's data (granted for installed apps).
       void navigator.storage?.persist?.().catch(() => false)
@@ -114,6 +140,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(
     () => ({
       user,
+      accountId,
+      joined: Boolean(user && accountId && accountId !== user.uid),
       loading,
       error,
       async signInWithGoogle() {
@@ -171,14 +199,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const result = await signInWithCredential(auth, credential)
           pending.current = null
           await ensureAccount(result.user)
-          return await copyIntoAccount(result.user.uid, local)
+          // A Google user may work in a shared collection (ADR-048): copy into that one.
+          const target = await resolveAccountId(result.user)
+          setAccountId(target)
+          return await copyIntoAccount(target, local)
         } catch (err) {
           setError(readableAuthError(err))
           return 'failed'
         }
       },
+      async joinWithInvite(target, code) {
+        setError(null)
+        try {
+          let current = auth.currentUser
+          // Joining needs a real Google identity: a silent account would be lost
+          // with the browser's data, taking the access with it.
+          if (!current || current.isAnonymous) {
+            try {
+              current = current
+                ? (await linkWithPopup(current, new GoogleAuthProvider())).user
+                : (await signInWithPopup(auth, new GoogleAuthProvider())).user
+            } catch (err) {
+              if ((err as { code?: string })?.code !== 'auth/credential-already-in-use') throw err
+              // This Google account already uses Spindex: sign in to it as-is.
+              const credential = GoogleAuthProvider.credentialFromError(err as never)
+              if (!credential) throw err
+              current = (await signInWithCredential(auth, credential)).user
+            }
+            setUser(current)
+          }
+          const invite = await readInvite(target, code)
+          if (!invite || (invite.expiresAt && invite.expiresAt.toMillis() < Date.now())) {
+            return 'invalid'
+          }
+          await joinAccount(current, target, code, invite)
+          setAccountId(target)
+          return 'joined'
+        } catch (err) {
+          setError(readableAuthError(err))
+          return 'failed'
+        }
+      },
+      async leaveShared() {
+        const current = auth.currentUser
+        if (!current || !accountId || accountId === current.uid) return
+        const memberId = await getDoc(doc(accessRef(accountId), current.uid))
+          .then((d) => (d.get('memberId') as string | undefined) ?? null)
+          .catch(() => null)
+        await removeAccess(accountId, current.uid, memberId).catch(() => undefined)
+        await forgetJoinedAccount(current.uid)
+        await ensureAccount(current).catch(() => undefined)
+        setAccountId(current.uid)
+      },
     }),
-    [user, loading, error],
+    [user, accountId, loading, error],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

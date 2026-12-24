@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor, addMember } from '../lib/accounts'
+import { addMember } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { importRecords, useRecords } from '../lib/recordsStore'
 import { buildImportRows } from '../lib/importSheet'
@@ -11,8 +11,7 @@ import Icon from '../components/Icon'
 
 /** ADR-040: bring the existing Google Sheet log in, with an owner label per record. */
 export default function Import() {
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { accountId } = useAuth()
   const { members } = useMembers(accountId)
   const { records, loading: recordsLoading } = useRecords()
   const navigate = useNavigate()

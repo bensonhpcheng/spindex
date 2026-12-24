@@ -10,6 +10,7 @@ import Import from './pages/Import'
 import Covers from './pages/Covers'
 import BuyNext from './pages/BuyNext'
 import Spin from './pages/Spin'
+import Join from './pages/Join'
 import StatusBanner from './components/StatusBanner'
 import SyncNotice from './components/SyncNotice'
 import BackupNudge from './components/BackupNudge'
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="/covers" element={<Covers />} />
             <Route path="/buy" element={<BuyNext />} />
             <Route path="/spin" element={<Spin />} />
+            <Route path="/join/:accountId/:code" element={<Join />} />
             <Route path="/listening" element={<Navigate to="/buy" replace />} />
             <Route path="/record/new" element={<RecordEditor />} />
             <Route path="/record/:id" element={<RecordDetail />} />

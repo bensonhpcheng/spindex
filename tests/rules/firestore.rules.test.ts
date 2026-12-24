@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   assertFails,
   assertSucceeds,
@@ -16,6 +16,8 @@ import {
   collection,
   getDocs,
   serverTimestamp,
+  writeBatch,
+  Timestamp,
   updateDoc,
 } from 'firebase/firestore'
 import { buildNewRecord } from '../../src/lib/records'
@@ -357,5 +359,99 @@ describe('tracklists (ADR-047)', () => {
     const track = { pos: 'A1', title: 'Purple Haze', artist: 'Jimi Hendrix', ms: 171000 }
     await assertSucceeds(updateDoc(ref, { tracks: [track], updatedAt: serverTimestamp() }))
     await assertFails(updateDoc(ref, { tracks: Array.from({ length: 151 }, () => track) }))
+  })
+})
+
+describe('sharing one collection (ADR-048)', () => {
+  const google = (uid: string) =>
+    testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: 'google.com' } }).firestore()
+  const anonymous = (uid: string) =>
+    testEnv.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous' } }).firestore()
+  const CODE = 'abcdefghjkmnpqrstuvwxyz2'
+
+  const invite = (days = 7) => ({
+    memberId: 'member-1',
+    memberName: 'First member',
+    fromName: 'Alice',
+    createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + days * 86_400_000),
+  })
+
+  async function join(db: ReturnType<typeof google>, code = CODE) {
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'accounts', ALICE, 'access', BOB), {
+      inviteCode: code,
+      memberId: 'member-1',
+      name: 'Bob',
+      joinedAt: serverTimestamp(),
+    })
+    batch.set(doc(db, 'users', BOB), { accountId: ALICE, joinedAt: serverTimestamp() })
+    batch.delete(doc(db, 'accounts', ALICE, 'invites', code))
+    return batch.commit()
+  }
+
+  it('the owner invites; the invitee joins once and can then use the shared shelf', async () => {
+    await assertSucceeds(setDoc(doc(aliceDb(), 'accounts', ALICE, 'invites', CODE), invite()))
+    // Before joining: nothing.
+    await assertFails(getDoc(doc(google(BOB), 'accounts', ALICE, 'records', 'record-1')))
+    // The invitee can read the one invite they hold a code for, but not list them.
+    await assertSucceeds(getDoc(doc(google(BOB), 'accounts', ALICE, 'invites', CODE)))
+    await assertFails(getDocs(collection(google(BOB), 'accounts', ALICE, 'invites')))
+
+    await assertSucceeds(join(google(BOB)))
+    await assertSucceeds(getDoc(doc(google(BOB), 'accounts', ALICE, 'records', 'record-1')))
+    await assertSucceeds(
+      setDoc(doc(google(BOB), 'accounts', ALICE, 'plays', 'p1'), {
+        recordId: 'record-1',
+        memberId: 'member-1',
+        playedAt: serverTimestamp(),
+      }),
+    )
+    // The link is used up.
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      expect(
+        (await getDoc(doc(ctx.firestore(), 'accounts', ALICE, 'invites', CODE))).exists(),
+      ).toBe(false)
+    })
+  })
+
+  it('refuses joining without a live invite, with an expired one, or anonymously', async () => {
+    await assertFails(join(google(BOB))) // no invite at all
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'accounts', ALICE, 'invites', CODE), {
+        ...invite(-1),
+        createdAt: new Date(),
+      })
+    })
+    await assertFails(join(google(BOB))) // expired
+    await assertFails(join(anonymous(BOB) as never)) // silent accounts can't join
+  })
+
+  it('only the owner creates invites, and nobody grants themselves access', async () => {
+    await assertFails(setDoc(doc(google(BOB), 'accounts', ALICE, 'invites', CODE), invite()))
+    await assertFails(
+      setDoc(doc(google(BOB), 'accounts', ALICE, 'access', BOB), {
+        inviteCode: 'made-up-code-made-up-code',
+        memberId: 'member-1',
+        name: 'Bob',
+        joinedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('the owner can remove a member, and then they lose access', async () => {
+    await assertSucceeds(setDoc(doc(aliceDb(), 'accounts', ALICE, 'invites', CODE), invite()))
+    await assertSucceeds(join(google(BOB)))
+    await assertSucceeds(deleteDoc(doc(aliceDb(), 'accounts', ALICE, 'access', BOB)))
+    await assertFails(getDoc(doc(google(BOB), 'accounts', ALICE, 'records', 'record-1')))
+  })
+
+  it('a joined member cannot edit the account or invite others', async () => {
+    await assertSucceeds(setDoc(doc(aliceDb(), 'accounts', ALICE, 'invites', CODE), invite()))
+    await assertSucceeds(join(google(BOB)))
+    await assertFails(updateDoc(doc(google(BOB), 'accounts', ALICE), { name: 'Mine now' }))
+    await assertFails(
+      setDoc(doc(google(BOB), 'accounts', ALICE, 'invites', 'zzzzzzzzzzzzzzzzzzzzzzzz'), invite()),
+    )
   })
 })

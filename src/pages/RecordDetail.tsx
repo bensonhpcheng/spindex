@@ -1,6 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { FORMAT_LABELS } from '../lib/records'
 import { timesLabel } from '../lib/spins'
@@ -15,8 +14,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 export default function RecordDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { accountId } = useAuth()
   const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
 

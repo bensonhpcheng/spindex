@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
 import {
@@ -28,8 +27,7 @@ function stored<T extends string>(key: string, allowed: readonly T[], fallback: 
 }
 
 export default function Collection() {
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { accountId } = useAuth()
   const { records, loading, error } = useRecords()
   const { members } = useMembers(accountId)
   const [params, setParams] = useSearchParams()

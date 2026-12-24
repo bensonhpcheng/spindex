@@ -1,4 +1,5 @@
 import {
+  Timestamp,
   collection,
   deleteDoc,
   doc,
@@ -8,6 +9,7 @@ import {
   limit,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -20,13 +22,122 @@ import { MEMBER_COLORS, defaultMemberName, nextMemberColor } from './types'
 import { matchKey } from './records'
 
 /**
- * v1 runs one auth user per account, so the account document ID *is* the uid.
- * firestore.rules authorizes on that equality, which costs zero reads — worth
- * doing against the Spark 50k reads/day ceiling. The v2 member-login upgrade
- * swaps this for a get() on the account document.
+ * A user's *own* account ID is their uid; firestore.rules authorizes the owner
+ * on that equality at zero read cost. ADR-048: someone invited into another
+ * collection has users/{uid}.accountId pointing at it, and an access document
+ * there — see resolveAccountId and the AuthContext's `accountId`.
  */
 export function accountIdFor(user: User): string {
   return user.uid
+}
+
+export const userRef = (uid: string) => doc(db, 'users', uid)
+export const accessRef = (accountId: string) => collection(db, 'accounts', accountId, 'access')
+export const invitesRef = (accountId: string) => collection(db, 'accounts', accountId, 'invites')
+
+const cacheKey = (uid: string) => `spindex.account.${uid}`
+
+/** Last known account for this uid, for an instant first paint (and offline). */
+export function cachedAccountId(uid: string): string {
+  return localStorage.getItem(cacheKey(uid)) ?? uid
+}
+
+/** The collection this user works in: a shared one they joined, else their own. */
+export async function resolveAccountId(user: User): Promise<string> {
+  if (user.isAnonymous) return user.uid
+  const snap = await getDoc(userRef(user.uid))
+  const joined = snap.exists() ? (snap.get('accountId') as string | undefined) : undefined
+  const id = joined || user.uid
+  localStorage.setItem(cacheKey(user.uid), id)
+  return id
+}
+
+// ── Sharing one collection (ADR-048) ─────────────────────────────────────────
+
+export const INVITE_DAYS = 7
+
+/** 24 random characters from a 32-letter alphabet: the invite's only secret. */
+export function inviteCode(
+  random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n)),
+): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789Z' // 32: no 0/o, 1/l/i look-alikes
+  return Array.from(random(24), (b) => alphabet[b % 32]).join('')
+}
+
+export function inviteUrl(accountId: string, code: string, base = location.href): string {
+  const url = new URL(base)
+  url.hash = `#/join/${accountId}/${code}`
+  url.search = ''
+  return url.toString()
+}
+
+/** Owner only: a single-use link that lets someone sign in as `memberId`. */
+export async function createInvite(
+  accountId: string,
+  memberId: string,
+  memberName: string,
+  fromName: string,
+): Promise<string> {
+  const code = inviteCode()
+  await setDoc(doc(invitesRef(accountId), code), {
+    memberId,
+    memberName: memberName.slice(0, 40),
+    fromName: fromName.slice(0, 60),
+    createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + INVITE_DAYS * 86_400_000),
+  })
+  return code
+}
+
+export interface Invite {
+  memberId: string
+  memberName: string
+  fromName: string
+  expiresAt: { toMillis(): number } | null
+}
+
+export async function readInvite(accountId: string, code: string): Promise<Invite | null> {
+  try {
+    const snap = await getDoc(doc(invitesRef(accountId), code))
+    return snap.exists() ? (snap.data() as Invite) : null
+  } catch {
+    return null // used, expired and removed, or never existed: all read as "not found"
+  }
+}
+
+/**
+ * Join with an invite, in one batch: an access document (what the rules
+ * check), the user's pointer to this account, and the invite's deletion —
+ * so a link works exactly once. Then label the member as this person's.
+ */
+export async function joinAccount(user: User, accountId: string, code: string, invite: Invite) {
+  const batch = writeBatch(db)
+  batch.set(doc(accessRef(accountId), user.uid), {
+    inviteCode: code,
+    memberId: invite.memberId,
+    name: defaultMemberName(user.displayName, user.email).slice(0, 60),
+    joinedAt: serverTimestamp(),
+  })
+  batch.set(userRef(user.uid), { accountId, joinedAt: serverTimestamp() })
+  batch.delete(doc(invitesRef(accountId), code))
+  await batch.commit()
+  localStorage.setItem(cacheKey(user.uid), accountId)
+  await updateDoc(doc(membersRef(accountId), invite.memberId), { authUid: user.uid }).catch(
+    () => undefined,
+  )
+}
+
+/** Leave a shared collection (or, as its owner, remove someone from it). */
+export async function removeAccess(accountId: string, uid: string, memberId: string | null) {
+  if (memberId) {
+    await updateDoc(doc(membersRef(accountId), memberId), { authUid: null }).catch(() => undefined)
+  }
+  await deleteDoc(doc(accessRef(accountId), uid))
+}
+
+export async function forgetJoinedAccount(uid: string) {
+  await deleteDoc(userRef(uid)).catch(() => undefined)
+  localStorage.removeItem(cacheKey(uid))
 }
 
 export const accountRef = (accountId: string) => doc(db, 'accounts', accountId)
@@ -169,16 +280,15 @@ export async function snapshotLocalCollection(accountId: string): Promise<LocalR
   }))
 }
 
-export async function copyIntoAccount(
-  accountId: string,
-  items: LocalRecord[],
-): Promise<number> {
+export async function copyIntoAccount(accountId: string, items: LocalRecord[]): Promise<number> {
   if (items.length === 0) return 0
   // Skip records the collection already has (e.g. the same sheet imported on
   // both devices), so switching never doubles the shelf.
   const existing = await getDocs(recordsRef(accountId))
   const owned = new Set(
-    existing.docs.map((d) => `${matchKey(d.get('artist') ?? '')}\u0000${matchKey(d.get('title') ?? '')}`),
+    existing.docs.map(
+      (d) => `${matchKey(d.get('artist') ?? '')}\u0000${matchKey(d.get('title') ?? '')}`,
+    ),
   )
   items = items.filter(
     ({ data }) => !owned.has(`${matchKey(data.artist ?? '')}\u0000${matchKey(data.title ?? '')}`),
@@ -199,7 +309,10 @@ export async function copyIntoAccount(
     void batch
       .commit()
       .catch((err) =>
-        reportSyncError('Some records from this device could not be copied. Please try again.', err),
+        reportSyncError(
+          'Some records from this device could not be copied. Please try again.',
+          err,
+        ),
       )
   }
   return items.length

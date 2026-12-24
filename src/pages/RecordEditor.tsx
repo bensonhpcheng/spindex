@@ -1,10 +1,10 @@
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { addRecord, setCover, setTracks, updateRecord, useRecords } from '../lib/recordsStore'
 import { findTracklist } from '../lib/tracklist'
 import { findCover } from '../lib/covers'
+import { myMemberId } from '../lib/me'
 import RecordForm from '../components/RecordForm'
 import Icon from '../components/Icon'
 
@@ -14,8 +14,7 @@ export default function RecordEditor() {
   // T-20 "I bought it": /record/new?artist=…&title=… arrives prefilled.
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { user, accountId } = useAuth()
   const { members, loading: membersLoading } = useMembers(accountId)
   const { records, loading: recordsLoading } = useRecords()
 
@@ -36,7 +35,7 @@ export default function RecordEditor() {
   // T-03: owner defaults to the signed-in user's member. v1 members are labels
   // (authUid is reserved), and the first member is created from the auth
   // profile at sign-up (T-02), so it is the signed-in user's member.
-  const defaultOwner = members[0]?.id ?? ''
+  const defaultOwner = myMemberId(members, user?.uid, accountId) ?? ''
 
   return (
     <section className="editor">

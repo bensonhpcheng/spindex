@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor } from '../lib/accounts'
 import { setCover, useRecords } from '../lib/recordsStore'
 import { findCover, sleep } from '../lib/covers'
 import type { AlbumMatch } from '../lib/covers'
@@ -23,8 +22,7 @@ const GAP_MS = 3200
  * Nothing is saved without a yes (per record, or "Use all").
  */
 export default function Covers() {
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { accountId } = useAuth()
   const { records, loading } = useRecords()
   const online = useOnline()
 

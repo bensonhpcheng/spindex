@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
-import { accountIdFor, addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
+import { addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
+import SharingCard from '../components/SharingCard'
 
 export default function Members() {
-  const { user, linkGoogle, switchToExisting, signOut } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { user, accountId, linkGoogle, switchToExisting, signOut } = useAuth()
   const { members, loading } = useMembers(accountId)
 
   const [newName, setNewName] = useState('')
@@ -102,6 +102,8 @@ export default function Members() {
           </>
         )}
       </div>
+
+      <SharingCard members={members} />
 
       <div className="settings-card">
         <h3>Import</h3>

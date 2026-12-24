@@ -20,6 +20,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == accountId;
     }
 
+    // ADR-048: the owner, or someone who joined by invite. The owner check runs
+    // first and short-circuits, so the owner still costs zero extra reads; a
+    // joined member costs one exists() per request (cached within it).
+    function hasAccess(accountId) {
+      return ownsAccount(accountId)
+          || (isSignedIn()
+              && exists(/databases/$(database)/documents/accounts/$(accountId)/access/$(request.auth.uid)));
+    }
+
+    function isGoogleUser() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     // ── Shape and size limits ───────────────────────────────────────────────
     // Anyone with the public link gets a silent (anonymous) account, so these
     // keep a script from filling the free daily quota with junk. They mirror
@@ -102,8 +115,14 @@ service cloud.firestore {
           && optTime(d, 'importedAt');
     }
 
+    function validInviteFor(accountId, code, memberId) {
+      let path = /databases/$(database)/documents/accounts/$(accountId)/invites/$(code);
+      return exists(path) && get(path).data.memberId == memberId
+          && get(path).data.expiresAt > request.time;
+    }
+
     match /accounts/{accountId} {
-      allow read: if ownsAccount(accountId);
+      allow read: if hasAccess(accountId);
 
       // ownerAuthUid must match the caller and can never be reassigned,
       // otherwise an account could be handed to another uid by update.
@@ -121,30 +140,76 @@ service cloud.firestore {
       allow delete: if false;
 
       match /members/{memberId} {
-        allow read, delete: if ownsAccount(accountId);
-        allow create, update: if ownsAccount(accountId) && validMember(request.resource.data);
+        allow read, delete: if hasAccess(accountId);
+        allow create, update: if hasAccess(accountId) && validMember(request.resource.data);
       }
 
       match /records/{recordId} {
-        allow read, delete: if ownsAccount(accountId);
-        allow create, update: if ownsAccount(accountId) && validRecord(request.resource.data);
+        allow read, delete: if hasAccess(accountId);
+        allow create, update: if hasAccess(accountId) && validRecord(request.resource.data);
       }
 
       match /plays/{playId} {
-        allow read, delete: if ownsAccount(accountId);
-        allow create: if ownsAccount(accountId) && validPlay(request.resource.data);
+        allow read, delete: if hasAccess(accountId);
+        allow create: if hasAccess(accountId) && validPlay(request.resource.data);
       }
 
       match /listening/{memberId} {
-        allow read, delete: if ownsAccount(accountId);
-        allow create, update: if ownsAccount(accountId) && validListening(request.resource.data);
+        allow read, delete: if hasAccess(accountId);
+        allow create, update: if hasAccess(accountId) && validListening(request.resource.data);
+      }
+
+      // ADR-048: who else can use this collection. Created only by the person
+      // joining, only with a live invite for the member it names; the batch that
+      // creates it deletes the invite, so each link works once.
+      match /access/{uid} {
+        allow read: if hasAccess(accountId);
+        allow delete: if ownsAccount(accountId) || (isSignedIn() && request.auth.uid == uid);
+        allow create: if isGoogleUser() && request.auth.uid == uid && uid != accountId
+                      && request.resource.data.keys().hasOnly(['inviteCode', 'memberId', 'name', 'joinedAt'])
+                      && str(request.resource.data.inviteCode, 64)
+                      && str(request.resource.data.memberId, 128)
+                      && str(request.resource.data.name, 60)
+                      && request.resource.data.joinedAt == request.time
+                      && validInviteFor(accountId, request.resource.data.inviteCode,
+                                        request.resource.data.memberId);
+      }
+
+      // Invites: the document ID is the secret code. Anyone holding a code can
+      // read that one invite (to see who sent it); nobody but the owner can list.
+      match /invites/{code} {
+        allow get: if isSignedIn();
+        allow list: if ownsAccount(accountId);
+        allow create: if ownsAccount(accountId) && code.size() >= 20
+                      && request.resource.data.keys().hasOnly(
+                           ['memberId', 'memberName', 'fromName', 'createdAt', 'expiresAt'])
+                      && str(request.resource.data.memberId, 128)
+                      && str(request.resource.data.memberName, 40)
+                      && str(request.resource.data.fromName, 60)
+                      && request.resource.data.expiresAt is timestamp
+                      && request.resource.data.expiresAt < request.time + duration.value(31, 'd');
+        // The owner can cancel; the person joining deletes it in the joining batch.
+        allow delete: if ownsAccount(accountId)
+                      || (isSignedIn()
+                          && getAfter(/databases/$(database)/documents/accounts/$(accountId)/access/$(request.auth.uid)).data.inviteCode == code);
       }
 
       match /wishlist/{wishlistItemId} {
-        allow read, delete: if ownsAccount(accountId);
-        allow create, update: if ownsAccount(accountId)
+        allow read, delete: if hasAccess(accountId);
+        allow create, update: if hasAccess(accountId)
                               && validWishlistItem(request.resource.data);
       }
+    }
+
+    // ADR-048: which collection a signed-in person works in, when it isn't
+    // their own. Only they can see or change it; it grants nothing by itself
+    // (the access document in that account does).
+    match /users/{uid} {
+      allow read, delete: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isGoogleUser() && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['accountId', 'joinedAt'])
+                            && str(request.resource.data.accountId, 128)
+                            && optTime(request.resource.data, 'joinedAt');
     }
 
     // Global Discogs cache (SPEC §3) — shared across all accounts so a popular

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { unzip } from 'fflate'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
 import { dismissInsight, saveListening, useListening } from '../lib/listeningStore'
@@ -19,6 +18,7 @@ import {
 } from '../lib/listening'
 import { matchKey } from '../lib/records'
 import { spotifySearchUrl } from '../lib/spotify'
+import { myMemberId } from '../lib/me'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
 
@@ -57,8 +57,7 @@ const PAGE = 18
  * Spotify export, with the reasons shown. Anything owned in any format is out.
  */
 export default function BuyNext() {
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { user, accountId } = useAuth()
   const { members } = useMembers(accountId)
   const { records } = useRecords()
   const { docs, loading } = useListening(accountId)
@@ -69,7 +68,8 @@ export default function BuyNext() {
   const [shown, setShown] = useState(PAGE)
   const [showAllShelf, setShowAllShelf] = useState(false)
 
-  const activeMemberId = memberId ?? docs[0]?.memberId ?? members[0]?.id ?? ''
+  // ADR-048: each person lands on their own listening; their upload goes there too.
+  const activeMemberId = memberId ?? myMemberId(members, user?.uid, accountId) ?? ''
   const data = docs.find((d) => d.memberId === activeMemberId)
   const recs = useMemo(
     () => (data ? recommend(data, records, data.dismissed) : []),

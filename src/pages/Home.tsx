@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
-import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
 import { FORMAT_LABELS, filterRecords, matchingTrack, sortRecords } from '../lib/records'
@@ -16,8 +15,7 @@ import { recommend } from '../lib/listening'
  * answer appears as you type, from the local cache — no submit, no network.
  */
 export default function Home() {
-  const { user } = useAuth()
-  const accountId = user ? accountIdFor(user) : null
+  const { accountId } = useAuth()
   const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
   const [query, setQuery] = useState('')
