@@ -1,5 +1,7 @@
 import {
+  EDITION_LABELS,
   GOLDMINE_GRADES,
+  parseEdition,
   findDuplicates,
   matchKey,
   normalize,
@@ -71,6 +73,12 @@ type Column =
   | 'discogs'
   | 'format'
   | 'owner'
+  | 'edition'
+  | 'variant'
+
+/** Mirrors firestore.rules validRecord: label ≤ 300, genres ≤ 20. */
+export const MAX_LABEL = 300
+export const MAX_GENRES = 20
 
 /** Header aliases, matched after normalize(). First match wins. */
 const HEADER_ALIASES: Record<Column, RegExp> = {
@@ -85,6 +93,9 @@ const HEADER_ALIASES: Record<Column, RegExp> = {
   discogs: /^(discogs|discogs url|discogs link)$/,
   format: /^(format|media|medium|type)$/,
   owner: /^(owner|whose|belongs to|owned by)$/,
+  edition: /^(edition|version|release type|edition type)$/,
+  variant:
+    /^(edition details|variant|exclusive|exclusive \/ variant|variant details|colour|color)$/,
 }
 
 export function mapHeaders(header: string[]): Partial<Record<Column, number>> {
@@ -115,6 +126,11 @@ export interface ImportRow {
    * (an original and a reissue) are both real records.
    */
   duplicate: boolean
+  /**
+   * ADR-049: cells the database can't store as written. The row still imports
+   * (the cell is left blank); the preview says which and why.
+   */
+  warnings: string[]
 }
 
 function parseGrade(raw: string): Grade | null {
@@ -151,12 +167,13 @@ export function suggestOwner(note: string, members: Member[], defaultMemberId: s
 }
 
 export function buildImportRows(
-  text: string,
+  /** CSV/TSV text, or rows already read from an .xlsx file. */
+  text: string | string[][],
   existing: readonly (Pick<CollectionRecord, 'artist' | 'title'> & { format?: Format })[],
   members: Member[],
   defaultMemberId: string,
 ): { rows: ImportRow[]; error: string | null } {
-  const table = parseDelimited(text)
+  const table = typeof text === 'string' ? parseDelimited(text) : text
   if (table.length < 2) return { rows: [], error: 'That file has no records in it.' }
   const cols = mapHeaders(table[0])
   if (cols.artist === undefined || cols.title === undefined) {
@@ -181,28 +198,66 @@ export function buildImportRows(
       const pressing = get('pressing')
       const notes = [note, pressing && `Pressing: ${pressing}`].filter(Boolean).join(' · ')
       const yearRaw = get('year').match(/\d{4}/)?.[0] ?? ''
+      const warnings: string[] = []
+      const ownerCell = get('owner')
+      const ownerMatch = ownerCell
+        ? members.find((m) => matchKey(m.name) === matchKey(ownerCell))
+        : undefined
+      if (ownerCell && !ownerMatch)
+        warnings.push(`Owner “${ownerCell}” isn’t an owner label yet — add it, or pick one below.`)
+      if (get('year') && !yearRaw)
+        warnings.push(`Year “${get('year')}” isn’t a 4-digit year — left blank.`)
+      const formatCell = get('format')
+      if (
+        formatCell &&
+        !/vinyl|\blp\b|\bep\b|record|\b(7|10|12)("|”|in| inch)|\bcd\b|compact|cassette|tape/i.test(
+          formatCell,
+        )
+      )
+        warnings.push(`Format “${formatCell}” should be Vinyl or CD — read as Vinyl.`)
+      const editionCell = get('edition')
+      const variant = get('variant')
+      let edition = parseEdition(editionCell)
+      if (edition === null) {
+        warnings.push(
+          `Edition “${editionCell}” should be one of: ${Object.values(EDITION_LABELS).join(', ')} — read as Standard.`,
+        )
+        edition = 'standard'
+      }
+      // A blank Edition with "Rough Trade exclusive" in the details is an exclusive.
+      if (!editionCell && variant) edition = parseEdition(variant) ?? 'standard'
+      if (get('condition') && !parseGrade(get('condition')))
+        warnings.push(
+          `Condition “${get('condition')}” should be ${GOLDMINE_GRADES.join(', ')} — left blank.`,
+        )
+      if (get('discogs') && !discogsId(get('discogs')))
+        warnings.push('Discogs URL should be a discogs.com/release/… link — left blank.')
 
       const result = validateRecord({
         artist: get('artist'),
         title: get('title'),
         year: yearRaw,
         // An Owner column naming a member wins; otherwise the note suggests one (ADR-040).
-        ownerMemberId:
-          members.find((m) => get('owner') && matchKey(m.name) === matchKey(get('owner')))?.id ??
-          suggestOwner(note, members, defaultMemberId),
+        ownerMemberId: ownerMatch?.id ?? suggestOwner(note, members, defaultMemberId),
         notes,
         // A Format column wins; otherwise "CD" in the title or note marks a CD.
         format: parseFormat(get('format') || `${get('title')} ${note}`),
+        edition,
+        variant,
       })
       const genre = get('genre')
+      const label = get('label').replace(/\s+/g, ' ')
+      if (label.length > MAX_LABEL)
+        warnings.push(`Label is over ${MAX_LABEL} characters — shortened.`)
       const extras: ImportExtras = {
-        label: get('label').replace(/\s+/g, ' ') || null,
+        label: label.slice(0, MAX_LABEL) || null,
         condition: parseGrade(get('condition')),
         genres: genre
           ? genre
               .split(/[/,]/)
               .map((g) => g.trim())
               .filter(Boolean)
+              .slice(0, MAX_GENRES)
           : null,
         discogsReleaseId: discogsId(get('discogs')),
       }
@@ -214,6 +269,7 @@ export function buildImportRows(
           extras,
           note,
           duplicate: false,
+          warnings,
           error: Object.values(result.errors)[0] ?? 'Invalid row',
         }
       }
@@ -221,7 +277,7 @@ export function buildImportRows(
       const duplicate = findDuplicates(existing, result.input.artist, result.input.title).some(
         (r) => (r.format ?? 'vinyl') === (result.input.format ?? 'vinyl'),
       )
-      return { line: i + 2, input: result.input, extras, note, duplicate, error: null }
+      return { line: i + 2, input: result.input, extras, note, duplicate, warnings, error: null }
     })
   return { rows, error: null }
 }

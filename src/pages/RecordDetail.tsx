@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
-import { FORMAT_LABELS } from '../lib/records'
+import { EDITION_LABELS, FORMAT_LABELS } from '../lib/records'
 import { timesLabel } from '../lib/spins'
 import { deleteRecord, useRecords } from '../lib/recordsStore'
 import { spotifySearchUrl } from '../lib/spotify'
@@ -61,9 +61,15 @@ export default function RecordDetail() {
         </div>
 
         <div className="detail-body">
-          <p className="eyebrow">{FORMAT_LABELS[record.format] ?? 'Vinyl'}</p>
+          <p className="eyebrow">
+            {FORMAT_LABELS[record.format] ?? 'Vinyl'}
+            {record.edition &&
+              record.edition !== 'standard' &&
+              ` · ${EDITION_LABELS[record.edition]}`}
+          </p>
           <h2 className="detail-title">{record.title}</h2>
           <p className="detail-artist">{record.artist}</p>
+          {record.variant && <p className="detail-variant">{record.variant}</p>}
 
           <dl className="facts">
             <div>

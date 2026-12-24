@@ -4,7 +4,16 @@ import AlbumSearch from './AlbumSearch'
 import { findCover } from '../lib/covers'
 import { VARIOUS, isVarious } from '../lib/tracklist'
 import { isDataCover, photoToCover } from '../lib/coverImage'
-import { FORMAT_LABELS, OFFERED_FORMATS, findDuplicates, validateRecord } from '../lib/records'
+import {
+  EDITIONS,
+  EDITION_LABELS,
+  FORMAT_LABELS,
+  MAX_VARIANT,
+  OFFERED_FORMATS,
+  detectEdition,
+  findDuplicates,
+  validateRecord,
+} from '../lib/records'
 import type { CollectionRecord, RecordFormValues, RecordInput } from '../lib/records'
 import type { Member } from '../lib/types'
 
@@ -90,8 +99,15 @@ export default function RecordForm({
               title: m.title,
               year: m.year ? String(m.year) : v.year,
               coverUrl: m.coverUrl,
+              // ADR-049: "Live at…" becomes a live album; a choice already made stays.
+              edition:
+                (v.edition ?? 'standard') === 'standard' ? detectEdition(m.title) : v.edition,
             }))
           }
+          onManual={(term) => {
+            setValues((v) => (v.title || !term ? v : { ...v, title: term }))
+            document.getElementById('field-artist')?.focus()
+          }}
         />
         <div className="cover-picker">
           <span className="cover-picker-label">
@@ -157,6 +173,7 @@ export default function RecordForm({
             autoComplete="off"
             autoFocus
             placeholder="Joni Mitchell"
+            id="field-artist"
             disabled={isVarious(values.artist)}
           />
         </Field>
@@ -175,6 +192,40 @@ export default function RecordForm({
             onChange={(e) => set('title')(e.target.value)}
             autoComplete="off"
             placeholder="Blue"
+          />
+        </Field>
+
+        <div className="field">
+          <span className="field-label">Edition</span>
+          <div className="edition-picker" role="radiogroup" aria-label="Edition">
+            {EDITIONS.map((e) => (
+              <button
+                key={e}
+                type="button"
+                role="radio"
+                aria-checked={(values.edition ?? 'standard') === e}
+                className="choice"
+                onClick={() => setValues((v) => ({ ...v, edition: e }))}
+              >
+                {EDITION_LABELS[e]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <Field label="Edition details" hint="Optional" error={errors.variant}>
+          <input
+            value={values.variant ?? ''}
+            onChange={(e) => set('variant')(e.target.value)}
+            maxLength={MAX_VARIANT}
+            autoComplete="off"
+            placeholder={
+              (values.edition ?? 'standard') === 'exclusive'
+                ? 'e.g. Rough Trade exclusive, green vinyl'
+                : (values.edition ?? 'standard') === 'live'
+                  ? 'e.g. Recorded at the Fillmore East, 1971'
+                  : 'e.g. 180 g, numbered 0412/1000, RSD 2025'
+            }
           />
         </Field>
 

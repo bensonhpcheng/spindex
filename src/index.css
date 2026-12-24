@@ -2522,3 +2522,71 @@ body.station main {
   max-width: 34rem;
   margin: 2rem auto;
 }
+
+/* ── Editions (ADR-049) ────────────────────────────────────────────────── */
+
+.edition-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.choice {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.choice[aria-checked='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+}
+
+.search-miss {
+  margin: 0.5rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 0.88rem;
+}
+
+.search-tip {
+  margin: 0.45rem 0 0;
+}
+
+.detail-variant {
+  margin: -0.25rem 0 0.75rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.import-warning {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  color: #e8a33d;
+}
+
+.template-download {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.template-download p {
+  margin: 0 0 0.6rem;
+}
+
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}

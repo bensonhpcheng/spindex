@@ -26,19 +26,28 @@ export default function SharingCard({ members }: { members: Member[] }) {
 
   useEffect(() => {
     if (!accountId) return
-    return onSnapshot(
-      accessRef(accountId),
-      (snap) =>
-        setAccess(
-          snap.docs.map((d) => ({
-            uid: d.id,
-            memberId: String(d.get('memberId') ?? ''),
-            name: String(d.get('name') ?? ''),
-          })),
-        ),
-      () => setAccess([]),
-    )
-  }, [accountId])
+    // Only the owner can list who joined; anyone else (or an unpublished rule) just sees none.
+    if (joined) return
+    try {
+      return subscribe(accountId)
+    } catch {
+      setAccess([])
+    }
+    function subscribe(id: string) {
+      return onSnapshot(
+        accessRef(id),
+        (snap) =>
+          setAccess(
+            snap.docs.map((d) => ({
+              uid: d.id,
+              memberId: String(d.get('memberId') ?? ''),
+              name: String(d.get('name') ?? ''),
+            })),
+          ),
+        () => setAccess([]),
+      )
+    }
+  }, [accountId, joined])
 
   if (!user || !accountId) return null
   const me = myMemberId(members, user.uid, accountId)

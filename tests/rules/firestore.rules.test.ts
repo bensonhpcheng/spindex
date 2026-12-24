@@ -360,6 +360,17 @@ describe('tracklists (ADR-047)', () => {
     await assertSucceeds(updateDoc(ref, { tracks: [track], updatedAt: serverTimestamp() }))
     await assertFails(updateDoc(ref, { tracks: Array.from({ length: 151 }, () => track) }))
   })
+
+  it('stores an edition and its details, and refuses unknown editions (ADR-049)', async () => {
+    const ref = doc(aliceDb(), 'accounts', ALICE, 'records', 'record-1')
+    const t = serverTimestamp()
+    await assertSucceeds(
+      updateDoc(ref, { edition: 'exclusive', variant: 'Shop exclusive, green', updatedAt: t }),
+    )
+    await assertSucceeds(updateDoc(ref, { edition: 'live', variant: null, updatedAt: t }))
+    await assertFails(updateDoc(ref, { edition: 'signed', updatedAt: t }))
+    await assertFails(updateDoc(ref, { variant: 'x'.repeat(201), updatedAt: t }))
+  })
 })
 
 describe('sharing one collection (ADR-048)', () => {

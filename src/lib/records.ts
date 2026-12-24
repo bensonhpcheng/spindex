@@ -19,6 +19,43 @@ export function parseFormat(raw: string | null | undefined): Format {
   return 'vinyl'
 }
 
+/**
+ * ADR-049: which version of the album this copy is. The automatic search
+ * suggests one from the title; anything it can't know (a shop exclusive, a
+ * colour variant) is picked by hand, with the details in `variant`.
+ */
+export const EDITIONS = ['standard', 'live', 'exclusive', 'limited', 'reissue'] as const
+export type Edition = (typeof EDITIONS)[number]
+export const EDITION_LABELS: Record<Edition, string> = {
+  standard: 'Standard',
+  live: 'Live album',
+  exclusive: 'Shop exclusive',
+  limited: 'Limited edition',
+  reissue: 'Reissue / remaster',
+}
+export const MAX_VARIANT = 200
+
+/** Suggests an edition from an album title found by search. */
+export function detectEdition(title: string): Edition {
+  const t = title.toLowerCase()
+  if (/\blive\b|unplugged|in concert|\bconcert\b|演唱會|現場/.test(t)) return 'live'
+  if (/exclusive/.test(t)) return 'exclusive'
+  if (/\blimited\b|\bltd\b/.test(t)) return 'limited'
+  if (/remaster|reissue|anniversary/.test(t)) return 'reissue'
+  return 'standard'
+}
+
+/** Spreadsheet text → edition. Accepts the labels and the usual shorthand; null when unrecognised. */
+export function parseEdition(raw: string): Edition | null {
+  const v = raw.trim().toLowerCase()
+  if (!v || v === 'standard' || v === 'regular' || v === 'normal') return 'standard'
+  if (/live/.test(v)) return 'live'
+  if (/exclusive|excl|shop|store|indie|rsd|record store day/.test(v)) return 'exclusive'
+  if (/limited|ltd|numbered/.test(v)) return 'limited'
+  if (/reissue|re-issue|remaster|repress|anniversary/.test(v)) return 'reissue'
+  return null
+}
+
 export const GOLDMINE_GRADES = ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'P'] as const
 export type Grade = (typeof GOLDMINE_GRADES)[number]
 
@@ -54,6 +91,9 @@ export interface CollectionRecord {
   /** ADR-046: turntable plays logged from Now Spinning. Absent until the first play. */
   playCount?: number
   lastPlayedAt?: Timestamp | null
+  /** ADR-049. Absent on older records, which read as standard. */
+  edition?: Edition
+  variant?: string | null
   /** ADR-047: tracklist, found automatically or typed in. Absent until set. */
   tracks?: { pos: string; title: string; artist: string | null; ms: number | null }[] | null
 }
@@ -69,6 +109,9 @@ export interface RecordInput {
   coverUrl: string | null
   /** Physical format (ADR-045). Omitted means vinyl. */
   format?: Format
+  /** ADR-049. Omitted means standard. */
+  edition?: Edition
+  variant?: string | null
 }
 
 export const RESERVED_FIELDS = [
@@ -104,6 +147,8 @@ export function buildNewRecord(input: RecordInput, extras: ImportExtras = {}) {
     title: input.title,
     year: input.year,
     format: input.format ?? 'vinyl',
+    edition: input.edition ?? 'standard',
+    variant: input.variant ?? null,
     coverUrl: input.coverUrl,
     ownerMemberId: input.ownerMemberId,
     notes: input.notes,
@@ -134,6 +179,8 @@ export function buildRecordUpdate(input: RecordInput) {
     notes: input.notes,
     coverUrl: input.coverUrl,
     format: input.format ?? 'vinyl',
+    edition: input.edition ?? 'standard',
+    variant: input.variant ?? null,
   }
 }
 
@@ -149,6 +196,8 @@ export interface RecordFormValues {
   notes: string
   coverUrl?: string
   format?: Format
+  edition?: Edition
+  variant?: string
 }
 
 export type RecordValidation =
@@ -181,6 +230,8 @@ export function validateRecord(
 
   if (!values.ownerMemberId) errors.ownerMemberId = 'Choose who owns it.'
   if (notes.length > MAX_NOTES) errors.notes = `Notes are limited to ${MAX_NOTES} characters.`
+  const variant = (values.variant ?? '').trim()
+  if (variant.length > MAX_VARIANT) errors.variant = `Keep it under ${MAX_VARIANT} characters.`
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return {
@@ -194,6 +245,8 @@ export function validateRecord(
       // https links or small uploaded photos; anything else is dropped rather than stored.
       coverUrl: acceptableCover(values.coverUrl),
       format: values.format && FORMATS.includes(values.format) ? values.format : 'vinyl',
+      edition: values.edition && EDITIONS.includes(values.edition) ? values.edition : 'standard',
+      variant: variant || null,
     },
   }
 }

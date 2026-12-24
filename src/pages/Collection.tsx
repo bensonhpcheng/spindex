@@ -4,6 +4,7 @@ import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
 import {
+  EDITION_LABELS,
   FORMAT_LABELS,
   SORT_KEYS,
   SORT_LABELS,
@@ -24,6 +25,13 @@ type View = 'grid' | 'list'
 function stored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   const value = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null
   return allowed.includes(value as T) ? (value as T) : fallback
+}
+
+/** Short shelf tags; standard copies carry none. */
+const EDITION_TAGS: Partial<Record<string, string>> = {
+  live: 'LIVE',
+  exclusive: 'EXCL',
+  limited: 'LTD',
 }
 
 export default function Collection() {
@@ -196,6 +204,11 @@ function GridItem({ record, owner }: { record: CollectionRecord; owner?: Member 
           )}
           <span className="shelf-artist">{record.artist}</span>
           {record.format === 'cd' && <span className="format-tag">CD</span>}
+          {record.edition && EDITION_TAGS[record.edition] && (
+            <span className="format-tag" title={EDITION_LABELS[record.edition]}>
+              {EDITION_TAGS[record.edition]}
+            </span>
+          )}
           {record.year && <span className="shelf-year">{record.year}</span>}
         </span>
       </Link>

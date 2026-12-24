@@ -5,6 +5,7 @@ import { useMembers } from '../lib/useMembers'
 import { addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 import SharingCard from '../components/SharingCard'
+import { TemplateDownload } from './Import'
 
 export default function Members() {
   const { user, accountId, linkGoogle, switchToExisting, signOut } = useAuth()
@@ -106,17 +107,18 @@ export default function Members() {
       <SharingCard members={members} />
 
       <div className="settings-card">
-        <h3>Import</h3>
-        <p className="muted">Bring in your Google Sheet log.</p>
+        <h3>Spreadsheet</h3>
+        <p className="muted">Bring in a collection you keep in Excel or Google Sheets.</p>
         <Link to="/import" className="btn">
           Import from sheet
         </Link>
+        <TemplateDownload ownerNames={members.map((m) => m.name)} />
       </div>
 
       <h3>Owner labels</h3>
       <p className="muted">
-        Who each record belongs to. Labels don&rsquo;t sign in. With one label, owners stay hidden
-        everywhere.
+        Who each record belongs to. A label only signs in if you invite it under Share this shelf.
+        With one label, owners stay hidden everywhere.
       </p>
 
       <ul className="members">

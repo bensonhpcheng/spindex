@@ -5,6 +5,7 @@ import { addRecord, setCover, setTracks, updateRecord, useRecords } from '../lib
 import { findTracklist } from '../lib/tracklist'
 import { findCover } from '../lib/covers'
 import { myMemberId } from '../lib/me'
+import { detectEdition } from '../lib/records'
 import RecordForm from '../components/RecordForm'
 import Icon from '../components/Icon'
 
@@ -56,6 +57,8 @@ export default function RecordEditor() {
           notes: existing?.notes ?? '',
           coverUrl: existing?.coverUrl ?? '',
           format: existing?.format ?? (params.get('format') === 'cd' ? 'cd' : 'vinyl'),
+          edition: existing?.edition ?? detectEdition(params.get('title') ?? ''),
+          variant: existing?.variant ?? '',
         }}
         onCancel={() => navigate(-1)}
         onSubmit={(input) => {

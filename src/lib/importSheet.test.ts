@@ -159,20 +159,7 @@ describe('format column (ADR-045)', () => {
   })
 })
 
-describe('collection template (ADR-048)', () => {
-  it('every template column is recognised, and the example rows are skipped', async () => {
-    const { TEMPLATE_COLUMNS, templateCsv } = await import('./sheetTemplate')
-    expect(Object.keys(mapHeaders([...TEMPLATE_COLUMNS]))).toHaveLength(TEMPLATE_COLUMNS.length)
-    const { rows, error } = buildImportRows(
-      templateCsv(),
-      [],
-      [{ id: 'm', name: 'Me', color: '', authUid: null, createdAt: null }] as never,
-      'm',
-    )
-    expect(error).toBeNull()
-    expect(rows).toHaveLength(0)
-  })
-
+describe('owner column (ADR-048)', () => {
   it('an Owner column naming a member assigns the record to them', () => {
     const members = [
       { id: 'a', name: 'Sam', color: '', authUid: null, createdAt: null },

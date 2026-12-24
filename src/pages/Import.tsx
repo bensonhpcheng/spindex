@@ -5,6 +5,8 @@ import { addMember } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { importRecords, useRecords } from '../lib/recordsStore'
 import { buildImportRows } from '../lib/importSheet'
+import { readXlsx } from '../lib/readXlsx'
+import { downloadTemplate } from '../lib/sheetTemplate'
 import { validateMemberName } from '../lib/types'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
@@ -16,7 +18,8 @@ export default function Import() {
   const { records, loading: recordsLoading } = useRecords()
   const navigate = useNavigate()
 
-  const [text, setText] = useState('')
+  // Pasted or CSV text, or the rows of an .xlsx file (ADR-049).
+  const [text, setText] = useState<string | string[][]>('')
   const [ownerOverride, setOwnerOverride] = useState<Record<number, string>>({})
   const [includeOverride, setIncludeOverride] = useState<Record<number, boolean>>({})
   const [newLabel, setNewLabel] = useState('')
@@ -42,7 +45,17 @@ export default function Import() {
 
   async function onFile(file: File | undefined) {
     if (!file) return
-    setText(await file.text())
+    if (/\.xlsx$/i.test(file.name)) {
+      try {
+        setText(readXlsx(new Uint8Array(await file.arrayBuffer())))
+      } catch {
+        setText('')
+        window.alert('That Excel file could not be read. Try File → Save As → CSV.')
+        return
+      }
+    } else {
+      setText(await file.text())
+    }
     setOwnerOverride({})
     setIncludeOverride({})
   }
@@ -85,15 +98,16 @@ export default function Import() {
         <div className="import-start">
           <ol className="steps">
             <li>
-              In Google Sheets: <strong>File → Download → Comma-separated values (.csv)</strong>
+              Excel or Numbers: choose the file as it is. Google Sheets:{' '}
+              <strong>File → Download → Microsoft Excel (.xlsx)</strong>.
             </li>
             <li>Choose that file below — or select all the cells, copy, and paste them in.</li>
           </ol>
           <label className="btn btn-primary btn-lg file-btn">
-            Choose CSV file
+            Choose .xlsx or .csv file
             <input
               type="file"
-              accept=".csv,.tsv,text/csv,text/plain"
+              accept=".xlsx,.csv,.tsv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(e) => void onFile(e.target.files?.[0])}
             />
           </label>
@@ -104,9 +118,10 @@ export default function Import() {
             onChange={(e) => setText(e.target.value)}
           />
           <p className="muted small">
-            Read on this device only. Columns are matched by name: Artist, Album Title, Release
-            Year, Label / Catalog #, Condition, Genre, Personal Notes, Discogs URL.
+            Read on this device only. Columns are matched by name; anything the database can&rsquo;t
+            store is flagged row by row before you import.
           </p>
+          <TemplateDownload ownerNames={members.map((m) => m.name)} />
         </div>
       )}
 
@@ -198,6 +213,11 @@ export default function Import() {
                       </span>
                     )}
                     {r.duplicate && <span className="dup-tag">Already in your collection</span>}
+                    {r.warnings.map((w) => (
+                      <span key={w} className="import-warning">
+                        ⚠ {w}
+                      </span>
+                    ))}
                   </span>
                   {ok && members.length > 1 && (
                     <span className="owner-switch" role="group" aria-label="Owner">
@@ -235,5 +255,37 @@ export default function Import() {
         </>
       )}
     </section>
+  )
+}
+
+/** ADR-049: the blank sheet, with the same columns and rules the importer checks. */
+export function TemplateDownload({ ownerNames }: { ownerNames: string[] }) {
+  return (
+    <div className="template-download">
+      <p>
+        <strong>No sheet yet?</strong> Start from the Spindex template: the right columns, with
+        dropdowns for Format, Edition, Owner and Condition, and a &ldquo;How to fill in&rdquo; tab.
+      </p>
+      <div className="template-actions">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => downloadTemplate('xlsx', ownerNames)}
+        >
+          Download template (Excel)
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => downloadTemplate('csv', ownerNames)}
+        >
+          CSV instead
+        </button>
+      </div>
+      <p className="muted small">
+        For Google Sheets: Drive → New → File upload, choose the .xlsx, then open it with Google
+        Sheets. The dropdowns come with it.
+      </p>
+    </div>
   )
 }

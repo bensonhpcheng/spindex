@@ -71,7 +71,10 @@ describe('validateRecord', () => {
   }
 
   it('trims and converts', () => {
-    expect(validateRecord(ok, 2026)).toEqual({ ok: true, input: { ...input, format: 'vinyl' } })
+    expect(validateRecord(ok, 2026)).toEqual({
+      ok: true,
+      input: { ...input, format: 'vinyl', edition: 'standard', variant: null },
+    })
   })
 
   it('allows a blank year', () => {

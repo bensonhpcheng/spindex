@@ -59,7 +59,7 @@ service cloud.firestore {
                'condition', 'conditionMedia', 'pricePaid', 'purchaseDate',
                'promotedFromWishlistAt', 'discogsReleaseId', 'conditionSleeve',
                'userPhotoUrls', 'label', 'catalogNo', 'matrix', 'genres', 'styles',
-               'createdAt', 'updatedAt', 'playCount', 'lastPlayedAt', 'tracks'])
+               'createdAt', 'updatedAt', 'playCount', 'lastPlayedAt', 'tracks', 'edition', 'variant'])
           && str(d.artist, 200) && d.artist.size() > 0
           && str(d.title, 200) && d.title.size() > 0
           && str(d.ownerMemberId, 128)
@@ -75,7 +75,9 @@ service cloud.firestore {
           && optTime(d, 'createdAt') && optTime(d, 'updatedAt')
           && (!('playCount' in d) || (d.playCount is int && d.playCount >= 0))
           && optTime(d, 'lastPlayedAt')
-          && optList(d, 'tracks', 150);
+          && optList(d, 'tracks', 150)
+          && (!('edition' in d) || d.edition in ['standard', 'live', 'exclusive', 'limited', 'reissue'])
+          && optStr(d, 'variant', 200);
     }
 
     // ADR-046: one document per turntable play. Never edited; deleted only by Undo.
