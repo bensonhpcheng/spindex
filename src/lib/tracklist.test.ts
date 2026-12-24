@@ -204,3 +204,87 @@ describe('finding a tracklist', () => {
     expect(await findTracklist('Nobody', 'Nothing', 'vinyl', f, async () => {})).toBeNull()
   })
 })
+
+describe('pasted tracklists (Discogs and friends)', () => {
+  it('reads editor line numbers, quoted side words and curly-quoted titles', () => {
+    const text = `1 "Side One"
+2 Jefferson Airplane – “Wooden Ships”
+3 "Side Two"
+4 Ten Years After – “Help Me
+5 The Who – “Summertime Blues”
+6 "Side Three"
+7 The Butterfield Blues Band – “Born Under A Bad Sign”
+8 Joe Cocker – “Something To Say”
+9 "Side Four"
+10 Arlo Guthrie – “Wheel Of Fortune”
+11 Ravi Shankar – “Raga Manj Kmahaj”`
+    const expected = [
+      ['A1', 'Jefferson Airplane', 'Wooden Ships'],
+      ['B1', 'Ten Years After', 'Help Me'],
+      ['B2', 'The Who', 'Summertime Blues'],
+      ['C1', 'The Butterfield Blues Band', 'Born Under A Bad Sign'],
+      ['C2', 'Joe Cocker', 'Something To Say'],
+      ['D1', 'Arlo Guthrie', 'Wheel Of Fortune'],
+      ['D2', 'Ravi Shankar', 'Raga Manj Kmahaj'],
+    ]
+    for (const various of [true, false]) {
+      expect(parseTracklist(text, various).map((t) => [t.pos, t.artist, t.title])).toEqual(expected)
+    }
+  })
+
+  it('reads a Discogs copy: one cell per line, wrapped artists, Artist– Title, (12)', () => {
+    const text = `A1
+Bishop Lamont, Maker–
+Green and Money (Good Woman Remix)
+4:00
+A2
+Eamon–
+Good News
+2:34
+C3
+Benny Sings, Cola Boyy, Mocky, Marc
+Rebillet–
+Beat 100
+2:31
+C5
+Family Tree (12)–
+Come And Get Your Love
+3:44
+Written-By – Lolly Vegas
+D5
+World Quake Band*–
+Love Dub
+5:11`
+    expect(parseTracklist(text, true)).toEqual([
+      {
+        pos: 'A1',
+        artist: 'Bishop Lamont, Maker',
+        title: 'Green and Money (Good Woman Remix)',
+        ms: 240_000,
+      },
+      { pos: 'A2', artist: 'Eamon', title: 'Good News', ms: 154_000 },
+      {
+        pos: 'C3',
+        artist: 'Benny Sings, Cola Boyy, Mocky, Marc Rebillet',
+        title: 'Beat 100',
+        ms: 151_000,
+      },
+      { pos: 'C5', artist: 'Family Tree', title: 'Come And Get Your Love', ms: 224_000 },
+      { pos: 'D5', artist: 'World Quake Band', title: 'Love Dub', ms: 311_000 },
+    ])
+  })
+
+  it('reads a Discogs copy pasted as one tab-separated row per track', () => {
+    const text =
+      'A1\tBishop Lamont, Maker–\tGreen and Money\t4:00\nB1\tSplit Decision Band–\tNight Dancer\t3:49'
+    expect(parseTracklist(text, true).map((t) => [t.pos, t.artist, t.title, t.ms])).toEqual([
+      ['A1', 'Bishop Lamont, Maker', 'Green and Money', 240_000],
+      ['B1', 'Split Decision Band', 'Night Dancer', 229_000],
+    ])
+  })
+
+  it('CD discs and Discogs CD positions', () => {
+    const t = parseTracklist('Disc 2\n1. Intro\n2. Outro\nCD3-1 Encore', false)
+    expect(t.map((x) => x.pos)).toEqual(['2-1', '2-2', '3-1'])
+  })
+})

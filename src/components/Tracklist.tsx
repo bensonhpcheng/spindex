@@ -76,9 +76,11 @@ export default function Tracklist({
             aria-label="Tracklist, one track per line"
           />
           <p className="muted small">
-            One track per line. &ldquo;Side A&rdquo; / &ldquo;Side B&rdquo; lines start a side
+            One track per line. &ldquo;Side A&rdquo;, &ldquo;Side One&rdquo; or &ldquo;Disc 2&rdquo;
+            lines start a side
             {isVarious(record.artist) || various ? '; write “Artist – Title” for each track' : ''}.
-            Times like 3:45 are optional.
+            Times like 3:45 are optional. You can also paste a tracklist copied from Discogs as it
+            is.
           </p>
           <div className="tracklist-actions">
             <button

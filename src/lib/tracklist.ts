@@ -60,27 +60,130 @@ export function totalMs(tracks: readonly Track[]): number {
 
 // ── Typing a tracklist ───────────────────────────────────────────────────────
 
-const DASH = /\s+[–—-]\s+/
+/** "Artist – Title": any spaced dash, or Discogs' "Artist– Title" (en/em dash, space after). */
+const ARTIST_DASH = /\s*[–—]\s+|\s+-\s+/
+/** Only the typographic dash: strong enough evidence of "Artist – Title" on its own. */
+const STRONG_DASH = /\s*[–—]\s+/
+
+const QUOTES = `"'“”„‘’«»`
+const unquote = (s: string) => s.replace(new RegExp(`^[${QUOTES}]+|[${QUOTES}]+$`, 'g'), '').trim()
+
+/** Discogs marks name variants with * and same-name artists with (2), (12)… */
+const cleanArtist = (s: string) =>
+  unquote(s.replace(/[–—-]\s*$/, ''))
+    .replace(/\*+/g, '')
+    .replace(/\s*\(\d+\)/g, '')
+    .trim()
+
+const WORD_NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+
+/** "Side One", "\"Side 2\"", "Side C:", "B:", "Disc 2", "CD 1" → where the next tracks are. */
+export function readHeader(line: string): { side: string } | { disc: number } | null {
+  const l = unquote(line.replace(/:$/, '').trim()).replace(/:$/, '').trim()
+  const bare = line.trim().match(/^([A-H])\s*:$/i)
+  if (bare) return { side: bare[1].toUpperCase() }
+  const m = l.match(
+    /^(side|disc|disk|cd|record|lp)\s+([a-h]|\d{1,2}|one|two|three|four|five|six|seven|eight)$/i,
+  )
+  if (!m) return null
+  const raw = m[2].toLowerCase()
+  const num = /^\d+$/.test(raw) ? Number(raw) : WORD_NUMBERS.indexOf(raw) + 1 || null
+  if (/^side$/i.test(m[1])) {
+    if (num) return num <= 8 ? { side: String.fromCharCode(64 + num) } : null
+    return { side: raw.toUpperCase() }
+  }
+  return num ? { disc: num } : { disc: raw.charCodeAt(0) - 96 }
+}
+
+/** Musician and production credits that Discogs prints under a track. */
+const CREDIT =
+  /^(written[- ]by|lyrics by|music by|composed by|arranged by|producer|co-producer|produced by|engineer|mixed by|mastered by|remix|edited by|recorded by|featuring|vocals|lead vocals|backing vocals|guitar|bass|drums|keyboards|piano|organ|percussion|saxophone|trumpet|strings|performer)\b[^–—]*[–—]/i
+
+/** A position printed on its own (one Discogs table cell per line). */
+const POS_ONLY = /^([A-H]\d{1,2}[a-z]?|\d{1,2}-\d{1,3}|CD\d+-\d+|\d{1,3})\.?$/i
+const TIME_ONLY = /^\(?\d{1,2}:[0-5]\d\)?$/
+
+/**
+ * Tidies pasted text into one line per track or header: editor line numbers,
+ * tabs, credit lines and Discogs' one-cell-per-line copies are all undone.
+ */
+export function normalizeTracklistLines(text: string): string[] {
+  let lines = text
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .replace(/\t+/g, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim(),
+    )
+    .filter(Boolean)
+
+  // Line numbers added by an editor ("1 \"Side One\"", "2 Jefferson Airplane – …"):
+  // every line numbered 1, 2, 3… and at least one numbered line is a side header.
+  const numbered = lines.map((l) => l.match(/^(\d{1,4})[.)]?\s+(.*)$/))
+  if (
+    numbered.every((m, i) => m && Number(m[1]) === i + 1) &&
+    numbered.some((m) => m && readHeader(m[2]))
+  ) {
+    lines = numbered.map((m) => m![2])
+  }
+
+  lines = lines.filter((l) => !CREDIT.test(l))
+
+  // Discogs copies each cell on its own line: join a position with what follows it.
+  if (lines.filter((l) => POS_ONLY.test(l)).length >= 2) {
+    const out: string[] = []
+    let group: string[] | null = null
+    for (const l of lines) {
+      if (POS_ONLY.test(l) || readHeader(l)) {
+        if (group) out.push(group.join(' '))
+        group = readHeader(l) && !POS_ONLY.test(l) ? null : [l.replace(/\.$/, '')]
+        if (!group) out.push(l)
+      } else if (group) {
+        group.push(l)
+      } else {
+        out.push(l)
+      }
+    }
+    if (group) out.push(group.join(' '))
+    lines = out
+  }
+  return lines
+}
 
 /**
  * One track per line. Understands, in any mix:
- *   "Side B" / "B:"            → the next tracks are B1, B2…
- *   "A1 Purple Haze"           → position from the line
+ *   "Side B" / "B:" / "\"Side Two\"" / "Disc 2" → the next tracks are B1, B2… (or 2-1…)
+ *   "A1 Purple Haze"           → position from the line (also A1a, 1-3, CD2-4)
  *   "1. Purple Haze"           → numbered
- *   "Jimi Hendrix – Purple Haze" (compilations) → per-track artist
+ *   "Jimi Hendrix – “Purple Haze”" (compilations) → per-track artist, quotes removed
  *   "… 3:45" or "… (3:45)"     → duration
+ *   A Discogs copy (one cell per line, "Artist*– Title", "(12)" name numbers,
+ *   credit lines) and editor line numbers in front of everything.
+ * A single-artist record still keeps a per-track artist when most lines are
+ * clearly "Artist – Title" by different artists.
  */
 export function parseTracklist(text: string, various: boolean): Track[] {
-  const tracks: Track[] = []
+  const rows: { pos: string; body: string; ms: number | null }[] = []
   let side: string | null = null
+  let disc: number | null = null
   let n = 0
-  for (const raw of text.split(/\r?\n/)) {
-    let line = raw.trim()
-    if (!line) continue
-    const sideHeader = line.match(/^(?:side\s+)?([A-Z])\s*:?$/i)
-    if (sideHeader && (/^side/i.test(line) || line.endsWith(':'))) {
-      side = sideHeader[1].toUpperCase()
+  for (let line of normalizeTracklistLines(text)) {
+    const header = readHeader(line)
+    if (header) {
+      if ('side' in header) side = header.side
+      else {
+        disc = header.disc
+        side = null
+      }
       n = 0
+      continue
+    }
+
+    if (TIME_ONLY.test(line)) {
+      const last = rows[rows.length - 1]
+      const [m, sec] = line.replace(/[()]/g, '').split(':').map(Number)
+      if (last && last.ms === null) last.ms = (m * 60 + sec) * 1000
       continue
     }
 
@@ -93,41 +196,53 @@ export function parseTracklist(text: string, various: boolean): Track[] {
 
     let pos: string
     // "U2 – One" is an artist, not side U track 2: a position is never followed by a dash.
-    const printedRaw = line.match(/^([A-Z]\d{1,2}|\d{1,2}-\d{1,2})[.):]?\s+/i)
+    const printedRaw = line.match(/^([A-H]\d{1,2}[a-z]?|CD\d+-\d+|\d{1,2}-\d{1,3})[.):]?\s+/i)
     const printed =
       printedRaw && !/^[–—-]/.test(line.slice(printedRaw[0].length)) ? printedRaw : null
-    const numbered = line.match(/^(\d{1,3})[.):]?\s+/)
+    const numberedRow = line.match(/^(\d{1,3})[.):]?\s+/)
     if (printed) {
-      pos = printed[1].toUpperCase()
+      const p = printed[1].replace(/^CD/i, '')
+      pos = /^[a-h]/i.test(p) ? p[0].toUpperCase() + p.slice(1) : p
       line = line.slice(printed[0].length)
-      const s = pos.match(/^([A-Z])(\d+)$/)
+      const s = pos.match(/^([A-Z])(\d+)/)
       if (s) {
         side = s[1]
         n = Number(s[2])
       }
-    } else if (numbered) {
-      n = Number(numbered[1])
-      pos = side ? `${side}${n}` : String(n)
-      line = line.slice(numbered[0].length)
+    } else if (numberedRow) {
+      n = Number(numberedRow[1])
+      pos = side ? `${side}${n}` : disc ? `${disc}-${n}` : String(n)
+      line = line.slice(numberedRow[0].length)
     } else {
       n++
-      pos = side ? `${side}${n}` : String(tracks.length + 1)
+      pos = side ? `${side}${n}` : disc ? `${disc}-${n}` : String(rows.length + 1)
     }
-
-    let artist: string | null = null
-    let title = line
-    if (various) {
-      const parts = line.split(DASH)
-      if (parts.length >= 2) {
-        artist = parts[0].trim()
-        title = parts.slice(1).join(' - ').trim()
-      }
-    }
-    if (!title) continue
-    tracks.push({ pos, title: title.slice(0, 300), artist: artist?.slice(0, 200) ?? null, ms })
-    if (tracks.length >= MAX_TRACKS) break
+    if (line.trim()) rows.push({ pos, body: line.trim(), ms })
+    if (rows.length >= MAX_TRACKS) break
   }
-  return tracks
+
+  // Per-track artists: always on a compilation; on any other record only when
+  // the paste is plainly "Artist – Title" by several artists (a Discogs copy).
+  const strong = rows.filter((r) => STRONG_DASH.test(r.body))
+  const lefts = new Set(strong.map((r) => cleanArtist(r.body.split(STRONG_DASH)[0]).toLowerCase()))
+  const splitArtists =
+    various || (rows.length >= 2 && strong.length >= rows.length * 0.75 && lefts.size >= 2)
+
+  return rows.map(({ pos, body, ms }) => {
+    let artist: string | null = null
+    let title = body
+    const dash = splitArtists ? body.match(various ? ARTIST_DASH : STRONG_DASH) : null
+    if (dash && dash.index! > 0) {
+      artist = cleanArtist(body.slice(0, dash.index))
+      title = body.slice(dash.index! + dash[0].length)
+    }
+    return {
+      pos,
+      title: unquote(title).slice(0, 300) || title.slice(0, 300),
+      artist: artist ? artist.slice(0, 200) : null,
+      ms,
+    }
+  })
 }
 
 /** The editable text for a stored tracklist; parseTracklist reads it back unchanged. */
