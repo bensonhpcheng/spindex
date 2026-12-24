@@ -4,7 +4,16 @@ import { useAuth } from '../lib/AuthContext'
 import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
-import { SORT_KEYS, SORT_LABELS, collectionStats, filterRecords, sortRecords } from '../lib/records'
+import {
+  FORMAT_LABELS,
+  SORT_KEYS,
+  SORT_LABELS,
+  collectionStats,
+  filterByFormat,
+  filterRecords,
+  sortRecords,
+} from '../lib/records'
+import type { FormatFilter } from '../lib/records'
 import type { CollectionRecord, SortKey } from '../lib/records'
 import type { Member } from '../lib/types'
 import Sleeve from '../components/Sleeve'
@@ -25,6 +34,13 @@ export default function Collection() {
   const { members } = useMembers(accountId)
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
+  const [format, setFormatState] = useState<FormatFilter>(() =>
+    stored('spindex.format', ['all', 'vinyl', 'cd'] as const, 'all'),
+  )
+  const setFormat = (f: FormatFilter) => {
+    setFormatState(f)
+    localStorage.setItem('spindex.format', f)
+  }
 
   const [sort, setSortState] = useState<SortKey>(() => stored('spindex.sort', SORT_KEYS, 'added'))
   const [view, setViewState] = useState<View>(() =>
@@ -41,8 +57,8 @@ export default function Collection() {
   const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true })
 
   const visible = useMemo(
-    () => sortRecords(filterRecords(records, query), sort),
-    [records, query, sort],
+    () => sortRecords(filterRecords(filterByFormat(records, format), query), sort),
+    [records, query, sort, format],
   )
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   // ADR-039: owner chips only mean something once there is more than one member.
@@ -69,6 +85,21 @@ export default function Collection() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
+
+        {new Set(records.map((r) => r.format)).size > 1 && (
+          <div className="segmented" role="group" aria-label="Format">
+            {(['all', 'vinyl', 'cd'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={format === f}
+                onClick={() => setFormat(f)}
+              >
+                {f === 'all' ? 'All' : FORMAT_LABELS[f]}
+              </button>
+            ))}
+          </div>
+        )}
 
         <label className="select">
           <span className="visually-hidden">Sort by</span>
@@ -153,6 +184,7 @@ function GridItem({ record, owner }: { record: CollectionRecord; owner?: Member 
           coverUrl={record.coverUrl}
           disc
           labelColor={owner?.color}
+          format={record.format}
         />
         <span className="shelf-title">{record.title}</span>
         <span className="shelf-meta">
@@ -165,6 +197,7 @@ function GridItem({ record, owner }: { record: CollectionRecord; owner?: Member 
             />
           )}
           <span className="shelf-artist">{record.artist}</span>
+          {record.format === 'cd' && <span className="format-tag">CD</span>}
           {record.year && <span className="shelf-year">{record.year}</span>}
         </span>
       </Link>
@@ -181,6 +214,7 @@ function ListItem({ record, owner }: { record: CollectionRecord; owner?: Member 
           <span className="list-title">{record.title}</span>
           <span className="list-artist">{record.artist}</span>
         </span>
+        {record.format === 'cd' && <span className="format-tag">CD</span>}
         <span className="list-year">{record.year ?? '—'}</span>
         {owner && (
           <span className="owner-tag">
@@ -212,6 +246,13 @@ function StatsBar({
         <span className="stat-value">{stats.total}</span>
         <span className="stat-label">{stats.total === 1 ? 'record' : 'records'}</span>
       </div>
+      {stats.byFormat.length > 1 &&
+        stats.byFormat.map(({ format, count }) => (
+          <div className="stat" key={format}>
+            <span className="stat-value">{count}</span>
+            <span className="stat-label">{FORMAT_LABELS[format]}</span>
+          </div>
+        ))}
       <div className="stat">
         <span className="stat-value">{stats.artists}</span>
         <span className="stat-label">{stats.artists === 1 ? 'artist' : 'artists'}</span>

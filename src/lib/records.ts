@@ -1,8 +1,23 @@
 import type { Timestamp } from 'firebase/firestore'
 
-/** ADR-004: the enum accepts every format from day one; v1's form writes `vinyl`. */
+/** ADR-004: the enum accepts every format from day one. ADR-045: the app offers vinyl and CD. */
 export const FORMATS = ['vinyl', 'cd', 'cassette'] as const
 export type Format = (typeof FORMATS)[number]
+/** The formats the app offers (ADR-045). Cassette stays valid data but is not offered. */
+export const OFFERED_FORMATS = ['vinyl', 'cd'] as const
+export const FORMAT_LABELS: Record<Format, string> = {
+  vinyl: 'Vinyl',
+  cd: 'CD',
+  cassette: 'Cassette',
+}
+
+/** "CD", "compact disc", "2xCD" → cd; "cassette", "tape" → cassette; anything else → vinyl. */
+export function parseFormat(raw: string | null | undefined): Format {
+  const v = (raw ?? '').toLowerCase()
+  if (/\bcd\b|\dxcd|compact ?disc/.test(v)) return 'cd'
+  if (/cassette|\btape\b/.test(v)) return 'cassette'
+  return 'vinyl'
+}
 
 export const GOLDMINE_GRADES = ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'P'] as const
 export type Grade = (typeof GOLDMINE_GRADES)[number]
@@ -47,6 +62,8 @@ export interface RecordInput {
   notes: string | null
   /** From a search result or "Find covers" (T-21). Null for typed entries. */
   coverUrl: string | null
+  /** Physical format (ADR-045). Omitted means vinyl. */
+  format?: Format
 }
 
 export const RESERVED_FIELDS = [
@@ -81,7 +98,7 @@ export function buildNewRecord(input: RecordInput, extras: ImportExtras = {}) {
     artist: input.artist,
     title: input.title,
     year: input.year,
-    format: 'vinyl' as Format,
+    format: input.format ?? 'vinyl',
     coverUrl: input.coverUrl,
     ownerMemberId: input.ownerMemberId,
     notes: input.notes,
@@ -111,6 +128,7 @@ export function buildRecordUpdate(input: RecordInput) {
     ownerMemberId: input.ownerMemberId,
     notes: input.notes,
     coverUrl: input.coverUrl,
+    format: input.format ?? 'vinyl',
   }
 }
 
@@ -125,6 +143,7 @@ export interface RecordFormValues {
   ownerMemberId: string
   notes: string
   coverUrl?: string
+  format?: Format
 }
 
 export type RecordValidation =
@@ -169,6 +188,7 @@ export function validateRecord(
       notes: notes || null,
       // https links or small uploaded photos; anything else is dropped rather than stored.
       coverUrl: acceptableCover(values.coverUrl),
+      format: values.format && FORMATS.includes(values.format) ? values.format : 'vinyl',
     },
   }
 }
@@ -223,6 +243,15 @@ export function sortRecords<T extends Sortable>(records: readonly T[], key: Sort
   return [...records].sort(compare[key])
 }
 
+export type FormatFilter = 'all' | Format
+
+export function filterByFormat<T extends { format?: Format }>(
+  records: readonly T[],
+  format: FormatFilter,
+): T[] {
+  return format === 'all' ? [...records] : records.filter((r) => (r.format ?? 'vinyl') === format)
+}
+
 /** Every whitespace-separated term must appear in artist or title. */
 export function filterRecords<T extends Pick<CollectionRecord, 'artist' | 'title'>>(
   records: readonly T[],
@@ -244,12 +273,20 @@ export interface CollectionStats {
   earliestYear: number | null
   latestYear: number | null
   byMember: { memberId: string; count: number }[]
+  byFormat: { format: Format; count: number }[]
   topDecade: number | null
 }
 
 export function collectionStats(
-  records: readonly Pick<CollectionRecord, 'artist' | 'year' | 'ownerMemberId'>[],
+  records: readonly (Pick<CollectionRecord, 'artist' | 'year' | 'ownerMemberId'> & {
+    format?: Format
+  })[],
 ): CollectionStats {
+  const formatCounts = new Map<Format, number>()
+  for (const r of records) {
+    const f = r.format ?? 'vinyl'
+    formatCounts.set(f, (formatCounts.get(f) ?? 0) + 1)
+  }
   const artists = new Set(records.map((r) => sortableName(r.artist)))
   const years = records.map((r) => r.year).filter((y): y is number => y !== null)
   const memberCounts = new Map<string, number>()
@@ -272,6 +309,9 @@ export function collectionStats(
     latestYear: years.length ? Math.max(...years) : null,
     byMember: [...memberCounts]
       .map(([memberId, count]) => ({ memberId, count }))
+      .sort((a, b) => b.count - a.count),
+    byFormat: [...formatCounts]
+      .map(([format, count]) => ({ format, count }))
       .sort((a, b) => b.count - a.count),
     topDecade,
   }

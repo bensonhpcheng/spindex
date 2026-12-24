@@ -143,3 +143,18 @@ describe('findDuplicates', () => {
     expect(matchKey('伍佰 & China Blue')).toBe('伍佰 and china blue')
   })
 })
+
+describe('format column (ADR-045)', () => {
+  it('reads a Format column and treats vinyl and CD of one album as different records', () => {
+    const csv = 'Artist,Album,Format\nEagles,Hotel California,CD\nEagles,Desperado,LP\n'
+    const existing = [{ artist: 'Eagles', title: 'Hotel California', format: 'vinyl' as const }]
+    const { rows } = buildImportRows(
+      csv,
+      existing,
+      [{ id: 'm', name: 'Me', color: '', authUid: null, createdAt: null }] as never,
+      'm',
+    )
+    expect(rows.map((r) => r.input?.format)).toEqual(['cd', 'vinyl'])
+    expect(rows[0].duplicate).toBe(false)
+  })
+})

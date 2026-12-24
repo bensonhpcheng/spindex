@@ -7,6 +7,9 @@ import {
   parseExport,
   sameAlbumTitle,
   summarize,
+  recommend,
+  artistsToStart,
+  artistDismissKey,
 } from './listening'
 
 const min = 60_000
@@ -221,5 +224,22 @@ describe('hours', () => {
     expect(hours(4.4 * 3_600_000)).toBe('4.4 h')
     expect(hours(17.8 * 3_600_000)).toBe('18 h')
     expect(hours(5 * min)).toBe('5 min')
+  })
+})
+
+describe('recommend (Buy next)', () => {
+  const summary = summarize(parseExport(files))
+
+  it('ranks unowned albums with reasons, and leaves out anything owned in any format', () => {
+    const recs = recommend(summary, shelf)
+    expect(recs.map((r) => r.album)).toEqual(['Eat A Peach', 'Breakfast In America'])
+    expect(recs[0].reasons).toEqual(['13 min played', 'You own 1 by Allman Brothers Band'])
+    expect(recs[1].reasons).toEqual(['Saved on Spotify'])
+  })
+
+  it('suggests a first record for loved artists with nothing on the shelf', () => {
+    const start = artistsToStart(summary, shelf, [], 20 * min)
+    expect(start).toEqual([{ artist: 'Viral Act', ms: 30 * min, album: 'Big Single' }])
+    expect(artistsToStart(summary, shelf, [artistDismissKey('Viral Act')], 20 * min)).toEqual([])
   })
 })

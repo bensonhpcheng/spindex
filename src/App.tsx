@@ -1,4 +1,4 @@
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
 import { useAuth } from './lib/AuthContext'
 import Home from './pages/Home'
 import Collection from './pages/Collection'
@@ -8,7 +8,7 @@ import RecordDetail from './pages/RecordDetail'
 import RecordEditor from './pages/RecordEditor'
 import Import from './pages/Import'
 import Covers from './pages/Covers'
-import Listening from './pages/Listening'
+import BuyNext from './pages/BuyNext'
 import StatusBanner from './components/StatusBanner'
 import SyncNotice from './components/SyncNotice'
 import BackupNudge from './components/BackupNudge'
@@ -30,7 +30,7 @@ export default function App() {
               Home
             </NavLink>
             <NavLink to="/collection">Collection</NavLink>
-            <NavLink to="/listening">Listening</NavLink>
+            <NavLink to="/buy">Buy next</NavLink>
             <NavLink to="/members">Settings</NavLink>
             {!user.isAnonymous && (
               <button type="button" className="linklike nav-signout" onClick={() => void signOut()}>
@@ -57,7 +57,8 @@ export default function App() {
             <Route path="/members" element={<Members />} />
             <Route path="/import" element={<Import />} />
             <Route path="/covers" element={<Covers />} />
-            <Route path="/listening" element={<Listening />} />
+            <Route path="/buy" element={<BuyNext />} />
+            <Route path="/listening" element={<Navigate to="/buy" replace />} />
             <Route path="/record/new" element={<RecordEditor />} />
             <Route path="/record/:id" element={<RecordDetail />} />
             <Route path="/record/:id/edit" element={<RecordEditor />} />

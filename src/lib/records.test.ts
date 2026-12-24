@@ -71,7 +71,7 @@ describe('validateRecord', () => {
   }
 
   it('trims and converts', () => {
-    expect(validateRecord(ok, 2026)).toEqual({ ok: true, input })
+    expect(validateRecord(ok, 2026)).toEqual({ ok: true, input: { ...input, format: 'vinyl' } })
   })
 
   it('allows a blank year', () => {
@@ -218,5 +218,34 @@ describe('cover validation', () => {
     expect(check('javascript:alert(1)')).toBeNull()
     expect(check('data:text/html;base64,AAAA')).toBeNull()
     expect(check('data:image/jpeg;base64,' + 'A'.repeat(200_000))).toBeNull()
+  })
+})
+
+describe('formats (ADR-045)', () => {
+  it('reads CD and vinyl from free text', async () => {
+    const { parseFormat } = await import('./records')
+    expect(parseFormat('CD')).toBe('cd')
+    expect(parseFormat('2xCD')).toBe('cd')
+    expect(parseFormat('Compact Disc')).toBe('cd')
+    expect(parseFormat('LP')).toBe('vinyl')
+    expect(parseFormat('Houseparty Double LP')).toBe('vinyl')
+    expect(parseFormat('')).toBe('vinyl')
+  })
+
+  it('stores the chosen format, and counts and filters by it', async () => {
+    const { validateRecord, collectionStats, filterByFormat } = await import('./records')
+    const base = { artist: 'A', title: 'B', year: '', ownerMemberId: 'm', notes: '' }
+    const r = validateRecord({ ...base, format: 'cd' })
+    expect(r.ok && r.input.format).toBe('cd')
+    const shelf = [
+      { artist: 'A', year: null, ownerMemberId: 'm', format: 'cd' as const },
+      { artist: 'B', year: null, ownerMemberId: 'm', format: 'vinyl' as const },
+      { artist: 'C', year: null, ownerMemberId: 'm', format: 'vinyl' as const },
+    ]
+    expect(collectionStats(shelf).byFormat).toEqual([
+      { format: 'vinyl', count: 2 },
+      { format: 'cd', count: 1 },
+    ])
+    expect(filterByFormat(shelf, 'cd')).toHaveLength(1)
   })
 })

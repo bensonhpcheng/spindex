@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { accountIdFor } from '../lib/accounts'
 import { useMembers } from '../lib/useMembers'
+import { FORMAT_LABELS } from '../lib/records'
 import { deleteRecord, useRecords } from '../lib/recordsStore'
 import { spotifySearchUrl } from '../lib/spotify'
 import Sleeve from '../components/Sleeve'
@@ -52,6 +53,7 @@ export default function RecordDetail() {
             artist={record.artist}
             title={record.title}
             coverUrl={record.coverUrl}
+            format={record.format}
             disc
             size="lg"
             labelColor={owner?.color}
@@ -59,7 +61,7 @@ export default function RecordDetail() {
         </div>
 
         <div className="detail-body">
-          <p className="eyebrow">{record.format === 'vinyl' ? 'Vinyl LP' : record.format}</p>
+          <p className="eyebrow">{FORMAT_LABELS[record.format] ?? 'Vinyl'}</p>
           <h2 className="detail-title">{record.title}</h2>
           <p className="detail-artist">{record.artist}</p>
 

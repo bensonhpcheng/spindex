@@ -37,8 +37,8 @@ export default function BackupNudge() {
   return (
     <p className="status-banner status-nudge" role="status">
       <span>
-        Your {records.length} records are only on this device. Back them up so clearing the
-        browser can&rsquo;t lose them.
+        Your {records.length} records are only on this device. Back them up so clearing the browser
+        can&rsquo;t lose them.
       </span>
       <Link to="/members" className="banner-action">
         Back up

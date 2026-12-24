@@ -10,6 +10,8 @@ interface SleeveProps {
   size?: 'sm' | 'md' | 'lg'
   /** Disc label colour — the owner's member colour ties the record to its owner. */
   labelColor?: string
+  /** ADR-045: a CD shows a silver disc and a jewel-case edge instead of vinyl. */
+  format?: 'vinyl' | 'cd' | 'cassette'
 }
 
 /**
@@ -24,6 +26,7 @@ export default function Sleeve({
   disc = false,
   size = 'md',
   labelColor,
+  format = 'vinyl',
 }: SleeveProps) {
   const [coverFailed, setCoverFailed] = useState(false)
   const art = sleeveArt(artist, title)
@@ -37,10 +40,11 @@ export default function Sleeve({
   } as React.CSSProperties
 
   return (
-    <div className={`sleeve-wrap sleeve-${size}${disc ? ' has-disc' : ''}`} style={style}>
-      {disc && (
-        <div className="disc" aria-hidden="true" />
-      )}
+    <div
+      className={`sleeve-wrap sleeve-${size}${disc ? ' has-disc' : ''}${format === 'cd' ? ' is-cd' : ''}`}
+      style={style}
+    >
+      {disc && <div className="disc" aria-hidden="true" />}
       <div className={`sleeve pattern-${art.pattern}`}>
         {showCover ? (
           <img

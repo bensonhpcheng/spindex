@@ -23,7 +23,7 @@ export default function EmptyShelf() {
         Already keep a list? <Link to="/import">Import your Google Sheet</Link>
       </p>
       <p className="empty-alt">
-        Have your Spotify data? <Link to="/listening">Upload my_spotify_data.zip</Link>
+        Have your Spotify data? <Link to="/buy">Get buying suggestions</Link>
       </p>
     </section>
   )

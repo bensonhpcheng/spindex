@@ -55,6 +55,7 @@ export default function RecordEditor() {
           ownerMemberId: existing?.ownerMemberId ?? defaultOwner,
           notes: existing?.notes ?? '',
           coverUrl: existing?.coverUrl ?? '',
+          format: existing?.format ?? (params.get('format') === 'cd' ? 'cd' : 'vinyl'),
         }}
         onCancel={() => navigate(-1)}
         onSubmit={(input) => {

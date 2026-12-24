@@ -124,7 +124,12 @@ describe('findCover', () => {
             ],
           }),
     )
-    const hit = await findCover('Obscure Band', 'Rare LP', f as unknown as typeof fetch, async () => false)
+    const hit = await findCover(
+      'Obscure Band',
+      'Rare LP',
+      f as unknown as typeof fetch,
+      async () => false,
+    )
     expect(hit).toBeNull()
   })
 

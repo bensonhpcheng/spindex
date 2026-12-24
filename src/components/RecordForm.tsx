@@ -3,7 +3,7 @@ import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
 import { findCover } from '../lib/covers'
 import { isDataCover, photoToCover } from '../lib/coverImage'
-import { findDuplicates, validateRecord } from '../lib/records'
+import { FORMAT_LABELS, OFFERED_FORMATS, findDuplicates, validateRecord } from '../lib/records'
 import type { CollectionRecord, RecordFormValues, RecordInput } from '../lib/records'
 import type { Member } from '../lib/types'
 
@@ -76,6 +76,7 @@ export default function RecordForm({
           disc
           size="lg"
           labelColor={owner?.color}
+          format={values.format}
         />
       </div>
 
@@ -132,6 +133,22 @@ export default function RecordForm({
           )}
         </div>
 
+        <div className="field">
+          <span className="field-label">Format</span>
+          <div className="segmented format-picker" role="group" aria-label="Format">
+            {OFFERED_FORMATS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={(values.format ?? 'vinyl') === f}
+                onClick={() => setValues((v) => ({ ...v, format: f }))}
+              >
+                {FORMAT_LABELS[f]}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <Field label="Artist" error={errors.artist}>
           <input
             value={values.artist}
@@ -153,7 +170,12 @@ export default function RecordForm({
 
         {dupes.length > 0 && (
           <p className="dup-warning" role="status">
-            <strong>You already own this</strong>
+            <strong>
+              You already own this
+              {dupes.some((d) => d.format !== (values.format ?? 'vinyl'))
+                ? ` on ${[...new Set(dupes.map((d) => FORMAT_LABELS[d.format]))].join(' and ')}`
+                : ''}
+            </strong>
             {dupes.length > 1 ? ` (${dupes.length} copies)` : ''}
             {dupes[0].year ? ` — ${dupes[0].year}` : ''}
             {members.length > 1 && members.find((m) => m.id === dupes[0].ownerMemberId)

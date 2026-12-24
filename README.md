@@ -8,7 +8,7 @@ Its primary job is answering **"what do I own?"** — including while standing i
 
 **Live:** https://bensonhpcheng.github.io/spindex/ (deploys on every push to `main`).
 
-Record tracking, Google Sheet import, Spotify listening insights, real cover lookup, offline "Do I own this?", install-to-home-screen, no sign-in screen, and the Listen on Spotify link are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
+Two jobs: track the vinyl and CDs you own, and recommend physical copies to buy from your Spotify data export. Also: Google Sheet import, real cover lookup or photo upload, offline "Do I own this?", install-to-home-screen, no sign-in screen, and the Listen on Spotify link are built. See [`docs/TICKETS.md`](docs/TICKETS.md) for the build order, and [`docs/SETUP.md`](docs/SETUP.md) for every account and console step it depends on.
 
 ## Design constraint
 

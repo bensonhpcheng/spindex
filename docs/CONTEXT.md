@@ -212,6 +212,11 @@ Architectural decision records and their rationale.
 
 - **ADR-044 (Cover photos without Storage):** Covers can be uploaded from a photo, still at zero cost. The browser centre-crops it square, scales it to ≤ 600 px and re-encodes it as JPEG until it is ≤ 180,000 characters. It is stored as a data URL in `coverUrl` (rules: `optStr(coverUrl, 180000)`; `acceptableCover` accepts only https links or `data:image/(jpeg|png|webp)`). The form also offers **Find automatically** (iTunes → MusicBrainz), and a new record saved without a cover is looked up in the background. *Trade-off:* each uploaded cover adds ~50–160 KB to the record listener's first load; fine at a few hundred records, and Spark counts reads per document, not bytes.
 
+- **ADR-045 (Two jobs: track physical copies, recommend what to buy):** Owner decision, 2026-12-24. Spindex does two things.
+  1. **Track owned physical copies, vinyl or CD.** `format` (already in the schema since ADR-004) is now chosen on the form (Vinyl | CD), read from a sheet's Format/Media column or "CD" in the title or note, counted in stats, filterable in Collection, and drawn differently (a CD shows a silver disc and a jewel-case hinge). Owning the vinyl does not make the CD a duplicate. Cassette stays valid data but is not offered.
+  2. **Recommend physical copies to buy from the Spotify export.** "Listening" becomes **Buy next** (`/buy`; `/listening` redirects). One ranked list: score = hours × (1.5 if saved) + 0.5 if saved + 0.1 per different song (max 8) + 0.3 if you own something by the artist. Each item shows its reasons. Anything owned in any format is left out. Second list: artists played ≥ 2 h with nothing on the shelf, with their most-played album as the first buy. "Not interested" hides an item for good. Shelf-by-plays moves to a collapsed "Rediscover your shelf"; the top-artists chart is dropped.
+  - Home shows the top of Buy next, or a prompt to upload the Spotify data.
+
 ---
 
 ## Status

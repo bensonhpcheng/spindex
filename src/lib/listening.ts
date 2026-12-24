@@ -301,6 +301,115 @@ export function buildInsights(
   return { onRepeat, savedNotOwned, shelf, topArtists }
 }
 
+// ── Buy next (ADR-045) ───────────────────────────────────────────────────────
+
+export interface Recommendation {
+  artist: string
+  album: string
+  score: number
+  ms: number
+  tracks: number
+  saved: boolean
+  /** Records already owned by this artist, any format. */
+  ownedByArtist: number
+  /** Plain-language reasons, strongest first. */
+  reasons: string[]
+}
+
+export interface ArtistToStart {
+  artist: string
+  ms: number
+  /** Their album you play most, or saved — the natural first purchase. */
+  album: string | null
+}
+
+/**
+ * One ranked list of physical copies worth buying. An album earns its place by
+ * hours played, how many different songs (a whole-album habit, not one hit),
+ * and being saved on Spotify. Anything owned in any format is left out.
+ */
+export function recommend(
+  summary: ListeningSummary,
+  records: readonly Owned[],
+  dismissed: readonly string[] = [],
+  limit = 40,
+): Recommendation[] {
+  const hidden = new Set(dismissed)
+  const byArtist = new Map<string, number>()
+  for (const r of records)
+    byArtist.set(matchKey(r.artist), (byArtist.get(matchKey(r.artist)) ?? 0) + 1)
+  const saved = new Set(summary.savedAlbums.map((a) => insightKey(a.artist, a.album)))
+
+  const candidates = new Map<string, Omit<Recommendation, 'score' | 'reasons' | 'ownedByArtist'>>()
+  for (const a of summary.albums) {
+    const key = insightKey(a.artist, a.album)
+    if (a.tracks < 2 && !saved.has(key)) continue // one song on repeat is a single, not an album
+    candidates.set(key, {
+      artist: a.artist,
+      album: a.album,
+      ms: a.ms,
+      tracks: a.tracks,
+      saved: saved.has(key),
+    })
+  }
+  for (const a of summary.savedAlbums) {
+    const key = insightKey(a.artist, a.album)
+    const existing = candidates.get(key)
+    if (existing) existing.saved = true
+    else candidates.set(key, { artist: a.artist, album: a.album, ms: 0, tracks: 0, saved: true })
+  }
+
+  const out: Recommendation[] = []
+  for (const [key, c] of candidates) {
+    if (hidden.has(key) || ownsAlbum(records, c.artist, c.album)) continue
+    const ownedByArtist = byArtist.get(matchKey(c.artist)) ?? 0
+    const h = c.ms / 3_600_000
+    // Listening time leads. Saving an album multiplies it (an explicit "I like
+    // this") and gives an unplayed saved album a small floor.
+    const score =
+      h * (c.saved ? 1.5 : 1) +
+      (c.saved ? 0.5 : 0) +
+      Math.min(c.tracks, 8) * 0.1 +
+      (ownedByArtist ? 0.3 : 0)
+    const reasons: string[] = []
+    if (c.ms > 0) reasons.push(`${hours(c.ms)} played`)
+    if (c.tracks >= 3) reasons.push(`${c.tracks} different songs`)
+    if (c.saved) reasons.push('Saved on Spotify')
+    if (ownedByArtist) reasons.push(`You own ${ownedByArtist} by ${c.artist}`)
+    out.push({ ...c, score, ownedByArtist, reasons })
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, limit)
+}
+
+/** Artists you play a lot with nothing of theirs on the shelf, in any format. */
+export function artistsToStart(
+  summary: ListeningSummary,
+  records: readonly Owned[],
+  dismissed: readonly string[] = [],
+  minMs = 2 * 3_600_000,
+  limit = 12,
+): ArtistToStart[] {
+  const owned = new Set(records.map((r) => matchKey(r.artist)))
+  const hidden = new Set(dismissed)
+  return summary.artists
+    .filter(
+      (a) =>
+        a.ms >= minMs &&
+        !owned.has(matchKey(a.artist)) &&
+        !hidden.has(`artist\u0000${matchKey(a.artist)}`),
+    )
+    .slice(0, limit)
+    .map((a) => {
+      const k = matchKey(a.artist)
+      const top =
+        summary.albums.find((x) => matchKey(x.artist) === k) ??
+        summary.savedAlbums.find((x) => matchKey(x.artist) === k)
+      return { artist: a.artist, ms: a.ms, album: top?.album ?? null }
+    })
+}
+
+export const artistDismissKey = (artist: string) => `artist\u0000${matchKey(artist)}`
+
 export function hours(ms: number): string {
   const h = ms / 3_600_000
   if (h >= 10) return `${Math.round(h)} h`

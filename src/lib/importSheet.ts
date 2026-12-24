@@ -1,5 +1,12 @@
-import { GOLDMINE_GRADES, findDuplicates, matchKey, normalize, validateRecord } from './records'
-import type { CollectionRecord, Grade, ImportExtras, RecordInput } from './records'
+import {
+  GOLDMINE_GRADES,
+  findDuplicates,
+  matchKey,
+  normalize,
+  parseFormat,
+  validateRecord,
+} from './records'
+import type { CollectionRecord, Format, Grade, ImportExtras, RecordInput } from './records'
 import type { Member } from './types'
 
 /**
@@ -61,6 +68,7 @@ type Column =
   | 'condition'
   | 'notes'
   | 'discogs'
+  | 'format'
 
 /** Header aliases, matched after normalize(). First match wins. */
 const HEADER_ALIASES: Record<Column, RegExp> = {
@@ -73,6 +81,7 @@ const HEADER_ALIASES: Record<Column, RegExp> = {
   condition: /^(condition|grade)$/,
   notes: /^(notes|personal notes|note)$/,
   discogs: /^(discogs|discogs url|discogs link)$/,
+  format: /^(format|media|medium|type)$/,
 }
 
 export function mapHeaders(header: string[]): Partial<Record<Column, number>> {
@@ -140,7 +149,7 @@ export function suggestOwner(note: string, members: Member[], defaultMemberId: s
 
 export function buildImportRows(
   text: string,
-  existing: readonly Pick<CollectionRecord, 'artist' | 'title'>[],
+  existing: readonly (Pick<CollectionRecord, 'artist' | 'title'> & { format?: Format })[],
   members: Member[],
   defaultMemberId: string,
 ): { rows: ImportRow[]; error: string | null } {
@@ -167,6 +176,8 @@ export function buildImportRows(
       year: yearRaw,
       ownerMemberId: suggestOwner(note, members, defaultMemberId),
       notes,
+      // A Format column wins; otherwise "CD" in the title or note marks a CD.
+      format: parseFormat(get('format') || `${get('title')} ${note}`),
     })
     const genre = get('genre')
     const extras: ImportExtras = {
@@ -191,7 +202,10 @@ export function buildImportRows(
         error: Object.values(result.errors)[0] ?? 'Invalid row',
       }
     }
-    const duplicate = findDuplicates(existing, result.input.artist, result.input.title).length > 0
+    // Owning the vinyl doesn't make the CD a duplicate: same album *and* format.
+    const duplicate = findDuplicates(existing, result.input.artist, result.input.title).some(
+      (r) => (r.format ?? 'vinyl') === (result.input.format ?? 'vinyl'),
+    )
     return { line: i + 2, input: result.input, extras, note, duplicate, error: null }
   })
   return { rows, error: null }
