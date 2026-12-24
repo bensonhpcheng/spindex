@@ -52,8 +52,8 @@ export default function Members() {
     const result = await linkGoogle()
     if (result !== 'exists') return
     const ok = window.confirm(
-      'That Google account already has a Spindex collection. Switch to it? ' +
-        'Records on this device will be copied into it.',
+      'This Google account already has your Spindex collection. Load it on this device? ' +
+        'Any records added on this device so far will be copied into it.',
     )
     if (!ok) return
     const moved = await switchToExisting()
@@ -71,23 +71,30 @@ export default function Members() {
       <h2>Settings</h2>
 
       <div className="settings-card">
-        <h3>Backup &amp; other devices</h3>
+        <h3>Sync &amp; backup</h3>
         {user?.isAnonymous ? (
           <>
+            <p className="sync-state">
+              <span className="status-dot status-dot-warn" aria-hidden="true" /> This device only
+            </p>
             <p className="muted">
-              Your collection is saved to the cloud and works offline, with no sign-in. To open it
-              on another phone or computer, or to keep it if this browser&rsquo;s data is cleared,
-              link a Google account. It stays the same collection.
+              Connect a Google account to see the same collection on your phone, computer and the
+              record-station iPad, and to keep it if this browser&rsquo;s data is cleared. Do this
+              on every device, with the same Google account.
             </p>
             <button type="button" className="btn btn-primary" onClick={() => void onBackup()}>
-              Back up with Google
+              Sync with Google
             </button>
           </>
         ) : (
           <>
+            <p className="sync-state">
+              <span className="status-dot" aria-hidden="true" /> Synced
+              {user?.email ? ` as ${user.email}` : ''}
+            </p>
             <p className="muted">
-              Backed up{user?.email ? ` as ${user.email}` : ''}. On another device, open Spindex, go
-              to Settings and choose Back up with Google with the same account.
+              On another device, open Spindex, go to Settings and choose Sync with Google with the
+              same account.
             </p>
             <button type="button" className="btn" onClick={() => void signOut()}>
               Sign out of this device

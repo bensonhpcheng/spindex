@@ -37,11 +37,11 @@ export default function BackupNudge() {
   return (
     <p className="status-banner status-nudge" role="status">
       <span>
-        Your {records.length} records are only on this device. Back them up so clearing the browser
-        can&rsquo;t lose them.
+        Your {records.length} records are only on this device. Sync with Google to see them on your
+        other devices and keep them safe.
       </span>
       <Link to="/members" className="banner-action">
-        Back up
+        Sync
       </Link>
       <button type="button" className="linklike banner-action" onClick={later}>
         Later
