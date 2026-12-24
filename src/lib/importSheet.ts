@@ -8,6 +8,7 @@ import {
 } from './records'
 import type { CollectionRecord, Format, Grade, ImportExtras, RecordInput } from './records'
 import type { Member } from './types'
+import { EXAMPLE_NOTE } from './sheetTemplate'
 
 /**
  * Import from the owner's existing Google Sheet log (ADR-040). The sheet is
@@ -69,6 +70,7 @@ type Column =
   | 'notes'
   | 'discogs'
   | 'format'
+  | 'owner'
 
 /** Header aliases, matched after normalize(). First match wins. */
 const HEADER_ALIASES: Record<Column, RegExp> = {
@@ -82,6 +84,7 @@ const HEADER_ALIASES: Record<Column, RegExp> = {
   notes: /^(notes|personal notes|note)$/,
   discogs: /^(discogs|discogs url|discogs link)$/,
   format: /^(format|media|medium|type)$/,
+  owner: /^(owner|whose|belongs to|owned by)$/,
 }
 
 export function mapHeaders(header: string[]): Partial<Record<Column, number>> {
@@ -163,50 +166,62 @@ export function buildImportRows(
     }
   }
 
-  const rows = table.slice(1).map((cells, i): ImportRow => {
-    const get = (c: Column) => (cols[c] === undefined ? '' : (cells[cols[c]!] ?? '').trim())
-    const note = get('notes')
-    const pressing = get('pressing')
-    const notes = [note, pressing && `Pressing: ${pressing}`].filter(Boolean).join(' · ')
-    const yearRaw = get('year').match(/\d{4}/)?.[0] ?? ''
-
-    const result = validateRecord({
-      artist: get('artist'),
-      title: get('title'),
-      year: yearRaw,
-      ownerMemberId: suggestOwner(note, members, defaultMemberId),
-      notes,
-      // A Format column wins; otherwise "CD" in the title or note marks a CD.
-      format: parseFormat(get('format') || `${get('title')} ${note}`),
-    })
-    const genre = get('genre')
-    const extras: ImportExtras = {
-      label: get('label').replace(/\s+/g, ' ') || null,
-      condition: parseGrade(get('condition')),
-      genres: genre
-        ? genre
-            .split(/[/,]/)
-            .map((g) => g.trim())
-            .filter(Boolean)
-        : null,
-      discogsReleaseId: discogsId(get('discogs')),
-    }
-
-    if (!result.ok) {
-      return {
-        line: i + 2,
-        input: null,
-        extras,
-        note,
-        duplicate: false,
-        error: Object.values(result.errors)[0] ?? 'Invalid row',
-      }
-    }
-    // Owning the vinyl doesn't make the CD a duplicate: same album *and* format.
-    const duplicate = findDuplicates(existing, result.input.artist, result.input.title).some(
-      (r) => (r.format ?? 'vinyl') === (result.input.format ?? 'vinyl'),
+  const rows = table
+    .slice(1)
+    .map((cells, i) => ({ cells, i }))
+    // The template's example rows (ADR-048) and blank lines never become records.
+    .filter(({ cells }) => cells.some((c) => c.trim()))
+    .filter(
+      ({ cells }) =>
+        cols.notes === undefined || !(cells[cols.notes] ?? '').startsWith(EXAMPLE_NOTE),
     )
-    return { line: i + 2, input: result.input, extras, note, duplicate, error: null }
-  })
+    .map(({ cells, i }): ImportRow => {
+      const get = (c: Column) => (cols[c] === undefined ? '' : (cells[cols[c]!] ?? '').trim())
+      const note = get('notes')
+      const pressing = get('pressing')
+      const notes = [note, pressing && `Pressing: ${pressing}`].filter(Boolean).join(' · ')
+      const yearRaw = get('year').match(/\d{4}/)?.[0] ?? ''
+
+      const result = validateRecord({
+        artist: get('artist'),
+        title: get('title'),
+        year: yearRaw,
+        // An Owner column naming a member wins; otherwise the note suggests one (ADR-040).
+        ownerMemberId:
+          members.find((m) => get('owner') && matchKey(m.name) === matchKey(get('owner')))?.id ??
+          suggestOwner(note, members, defaultMemberId),
+        notes,
+        // A Format column wins; otherwise "CD" in the title or note marks a CD.
+        format: parseFormat(get('format') || `${get('title')} ${note}`),
+      })
+      const genre = get('genre')
+      const extras: ImportExtras = {
+        label: get('label').replace(/\s+/g, ' ') || null,
+        condition: parseGrade(get('condition')),
+        genres: genre
+          ? genre
+              .split(/[/,]/)
+              .map((g) => g.trim())
+              .filter(Boolean)
+          : null,
+        discogsReleaseId: discogsId(get('discogs')),
+      }
+
+      if (!result.ok) {
+        return {
+          line: i + 2,
+          input: null,
+          extras,
+          note,
+          duplicate: false,
+          error: Object.values(result.errors)[0] ?? 'Invalid row',
+        }
+      }
+      // Owning the vinyl doesn't make the CD a duplicate: same album *and* format.
+      const duplicate = findDuplicates(existing, result.input.artist, result.input.title).some(
+        (r) => (r.format ?? 'vinyl') === (result.input.format ?? 'vinyl'),
+      )
+      return { line: i + 2, input: result.input, extras, note, duplicate, error: null }
+    })
   return { rows, error: null }
 }

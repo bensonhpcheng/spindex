@@ -158,3 +158,32 @@ describe('format column (ADR-045)', () => {
     expect(rows[0].duplicate).toBe(false)
   })
 })
+
+describe('collection template (ADR-048)', () => {
+  it('every template column is recognised, and the example rows are skipped', async () => {
+    const { TEMPLATE_COLUMNS, templateCsv } = await import('./sheetTemplate')
+    expect(Object.keys(mapHeaders([...TEMPLATE_COLUMNS]))).toHaveLength(TEMPLATE_COLUMNS.length)
+    const { rows, error } = buildImportRows(
+      templateCsv(),
+      [],
+      [{ id: 'm', name: 'Me', color: '', authUid: null, createdAt: null }] as never,
+      'm',
+    )
+    expect(error).toBeNull()
+    expect(rows).toHaveLength(0)
+  })
+
+  it('an Owner column naming a member assigns the record to them', () => {
+    const members = [
+      { id: 'a', name: 'Sam', color: '', authUid: null, createdAt: null },
+      { id: 'b', name: 'Robin', color: '', authUid: null, createdAt: null },
+    ] as never
+    const { rows } = buildImportRows(
+      'Artist,Album Title,Owner\nEagles,Desperado,robin\nAsia,Asia,\n',
+      [],
+      members,
+      'a',
+    )
+    expect(rows.map((r) => r.input?.ownerMemberId)).toEqual(['b', 'a'])
+  })
+})
