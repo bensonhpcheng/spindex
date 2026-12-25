@@ -3424,3 +3424,67 @@ body.now-playing {
 .settings-card .device-note {
   margin: 0.75rem 0;
 }
+
+/* ── Spotify (ADR-059). Their rules: icon ≥ 21px and black or white, art uncropped, 4px corners ── */
+
+.spotify-mark {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  fill: #000;
+}
+
+@media (prefers-color-scheme: dark) {
+  .spotify-mark {
+    fill: #fff;
+  }
+}
+
+.spotify-title,
+.spotify-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.spotify-head {
+  margin-top: 1rem;
+}
+
+.redirect-uri {
+  overflow-wrap: anywhere;
+}
+
+.settings-card input.client-id {
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.from-spotify {
+  grid-template-columns: auto 1fr auto;
+}
+
+.from-spotify img,
+.from-spotify .no-art {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 4px;
+  object-fit: contain;
+  background: var(--surface-2);
+}
+
+.from-spotify a.rec-title {
+  color: inherit;
+}
+
+@media (max-width: 560px) {
+  .from-spotify {
+    grid-template-columns: auto 1fr;
+  }
+}
+
+.settings-card .form-actions + .muted,
+.settings-card form + .muted {
+  margin-top: 0.9rem;
+}

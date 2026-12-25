@@ -138,7 +138,7 @@ Three independent pieces, each useful alone:
 | Piece | Needs | Gives | Ticket |
 |---|---|---|---|
 | **Listen on Spotify** link | nothing | Open the album in Spotify from record detail | T-16 ✅ |
-| ~~Spotify link (PKCE)~~ | — | Withdrawn: no Spotify login (ADR-041) | ~~T-17, T-18~~ |
+| **Connect Spotify** (PKCE) | Optional; owner on Premium, up to 5 people | Saved albums and recent top albums not on the shelf, never stored (ADR-059) | T-17, T-18 |
 | **Streaming-history import** | Nothing but the member's own Spotify data export | Years of plays per album, parsed on-device | T-19 |
 
 - **No Worker involvement.** PKCE needs no client secret; Spotify calls go browser → `api.spotify.com`. The import makes no network calls at all.

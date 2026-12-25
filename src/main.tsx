@@ -6,8 +6,11 @@ import { AuthProvider } from './lib/AuthContext'
 import { RecordsProvider } from './lib/recordsStore'
 import './index.css'
 import { startUpdates } from './lib/pwa'
+import { finishSpotifyLogin } from './lib/spotifyApi'
 
 startUpdates()
+// Spotify sends people back to this address with a one-time code: use it before drawing.
+void finishSpotifyLogin()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

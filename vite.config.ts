@@ -71,7 +71,9 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Cover art (Discogs / any future source). Cache-first: covers don't change.
-            urlPattern: ({ request }) => request.destination === 'image',
+            // Not Spotify's: their terms don't allow keeping it (ADR-059).
+            urlPattern: ({ request, url }) =>
+              request.destination === 'image' && !url.hostname.endsWith('.scdn.co'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'covers',

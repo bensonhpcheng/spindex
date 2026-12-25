@@ -282,6 +282,11 @@ Architectural decision records and their rationale.
   - *Year in vinyl:* counted from `plays`, one read per play, only when opened. "Added" means added to Spindex, not bought.
   - *Rules:* the wantlist's fields are now listed and size-capped. The older rules accept them too.
 - **ADR-058 (Check for update tells the truth):** The button said "latest version" after a few seconds, whatever was happening, and the collection code was mistaken for the version. The build now publishes `version.json` (never cached offline); the button compares it with this copy and says latest, newer, or couldn't check. In This device, "Collection" is now "Shelf ID", and both codes say what they are.
+- **ADR-059 (Optional Connect Spotify) — amends ADR-041, builds on ADR-035:** Owner request, 2026-12-25, after a pros-and-cons talk. The login returns as an opt-in in Settings; the zip stays the base.
+  - *Checked first (the ADR-035 rule), in Spotify's documentation on 2026-12-25:* `/me/albums` and `/me/top/{type}` are listed as still available to small apps; PKCE needs no secret; 5 users, owner on Premium; a login lasts 180 days; quota is per developer account. Not yet seen working with a real login.
+  - *Policy shapes the feature:* Spotify forbids derived listening metrics and profiles from its content, and its own examples say not to store listening data. So this data is **never** mixed into the Buy ranking and never written to Firestore. It is a separate Spotify tab in Buy: saved albums, and the albums behind the top songs of the last 4 weeks, in Spotify's order, minus what is owned. Held in memory for up to an hour. Artwork is unmodified, links back, and is kept out of the offline image cache.
+  - *Login:* Authorization Code with PKCE. Spotify returns to the site root with `?code=`, which `main.tsx` takes out of the address before drawing, because the router lives after the `#`. Only the login is stored, in this browser; signing out of Spindex or Disconnect deletes it.
+  - *Client ID:* pasted in Settings, or set once in `spotifyApi.ts` for every device. It is public by design. The Client Secret is never used.
 
 ---
 

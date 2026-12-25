@@ -22,12 +22,14 @@ import { sameAlbum } from '../lib/shelf'
 import { wantAlbum } from '../lib/wants'
 import { addWant, removeWant, useWants } from '../lib/wantsStore'
 import { spotifySearchUrl } from '../lib/spotify'
+import { useSpotify } from '../lib/spotifyApi'
 import { myMemberId } from '../lib/me'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
 import DiscogsCredit from '../components/DiscogsCredit'
 import PriceTag, { PriceNote } from '../components/PriceTag'
 import Wantlist from '../components/Wantlist'
+import FromSpotify from '../components/FromSpotify'
 
 /** Reads only the wanted files out of the zip; the rest is never decompressed. */
 function readZip(file: File): Promise<{ name: string; text: string }[]> {
@@ -55,6 +57,7 @@ async function readFiles(list: FileList): Promise<{ name: string; text: string }
 }
 
 const PAGE = 18
+const NONE: string[] = []
 
 /**
  * ADR-045: the app's second job. Physical copies worth buying, ranked from the
@@ -68,7 +71,9 @@ export default function BuyNext() {
 
   const { wants, loading: wantsLoading } = useWants(accountId)
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'wants' ? 'wants' : 'ideas'
+  const asked = params.get('tab')
+  const tab = asked === 'wants' || asked === 'spotify' ? asked : 'ideas'
+  const spotify = useSpotify()
   // A price costs up to two lookups, so each suggestion's is fetched when asked for.
   const [priced, setPriced] = useState<ReadonlySet<string>>(new Set())
   const connected = discogsLogin() !== null
@@ -79,7 +84,8 @@ export default function BuyNext() {
   const [shown, setShown] = useState(PAGE)
 
   // ADR-048: each person lands on their own listening; their upload goes there too.
-  const activeMemberId = memberId ?? myMemberId(members, user?.uid, accountId) ?? ''
+  const mine = myMemberId(members, user?.uid, accountId) ?? ''
+  const activeMemberId = memberId ?? mine
   const data = docs.find((d) => d.memberId === activeMemberId)
   const recs = useMemo(
     () => (data ? recommend(data, records, data.dismissed) : []),
@@ -93,6 +99,7 @@ export default function BuyNext() {
       (a) => !listed.has(matchKey(a.artist)),
     )
   }, [data, records, recs, shown])
+  const myDismissed = docs.find((d) => d.memberId === mine)?.dismissed ?? NONE
   if (!accountId || loading) return null
 
   async function onFiles(list: FileList | null) {
@@ -125,7 +132,11 @@ export default function BuyNext() {
   const toggleWant = (artist: string, title: string) => {
     const on = wantsFor(artist, title)
     if (on.length) for (const w of on) removeWant(accountId, w.id)
-    else addWant(accountId, wantAlbum(artist, title, activeMemberId || null))
+    else
+      addWant(
+        accountId,
+        wantAlbum(artist, title, (tab === 'spotify' ? mine : activeMemberId) || null),
+      )
   }
   const heart = (artist: string, title: string) => {
     const on = wantsFor(artist, title).length > 0
@@ -166,6 +177,15 @@ export default function BuyNext() {
           <button type="button" aria-pressed={tab === 'ideas'} onClick={() => setParams({})}>
             For you
           </button>
+          {(spotify.name || tab === 'spotify') && (
+            <button
+              type="button"
+              aria-pressed={tab === 'spotify'}
+              onClick={() => setParams({ tab: 'spotify' })}
+            >
+              Spotify
+            </button>
+          )}
           <button
             type="button"
             aria-pressed={tab === 'wants'}
@@ -182,6 +202,8 @@ export default function BuyNext() {
         !wantsLoading && (
           <Wantlist accountId={accountId} wants={wants} records={records} members={members} />
         )
+      ) : tab === 'spotify' ? (
+        <FromSpotify records={records} dismissed={myDismissed} heart={heart} />
       ) : (
         <>
           <p className="lede">Vinyl and CDs worth owning, ranked from what you actually play.</p>

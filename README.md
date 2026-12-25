@@ -25,7 +25,7 @@ Two jobs: track the vinyl and CDs you own, and recommend physical copies to buy 
 
 Cloudflare Workers exist in this stack specifically because Firebase's free tier blocks outbound network calls, which the Discogs integration requires.
 
-Spotify was cut in August 2026 when Developer Mode began requiring Premium. It returned in December 2026 in a household-only form: the owner already pays for Premium, so the incremental cost is zero. It covers a Listen on Spotify link and an on-device import of Spotify's data export. No Spotify login (ADR-041). See [`docs/SPEC.md`](docs/SPEC.md) §4.5 and ADR-035–038.
+Spotify was cut in August 2026 when Developer Mode began requiring Premium. It returned in December 2026 in a household-only form: the owner already pays for Premium, so the incremental cost is zero. It covers a Listen on Spotify link and an on-device import of Spotify's data export. Connecting a Spotify account is optional (ADR-059). See [`docs/SPEC.md`](docs/SPEC.md) §4.5 and ADR-035–038.
 
 ## Development
 
@@ -47,7 +47,7 @@ Copy `.env.example` to `.env` and fill in the Firebase web config (docs/SETUP.md
 
 ## Milestones
 
-**Build order (single user, ADR-039–043):** condition legend + wishlist next. Discogs prices come last and are optional. No Spotify login. The full table is in [`docs/TICKETS.md`](docs/TICKETS.md).
+**Build order (single user, ADR-039–043):** condition legend + wishlist next. Discogs prices come last and are optional. The full table is in [`docs/TICKETS.md`](docs/TICKETS.md).
 
 Original milestones (history):
 

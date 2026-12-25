@@ -28,6 +28,7 @@ import {
   resolveAccountId,
   snapshotLocalCollection,
 } from './accounts'
+import { disconnectSpotify } from './spotifyApi'
 import { copyWants, snapshotWants } from './wantsStore'
 
 interface AuthState {
@@ -172,6 +173,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signOut() {
         setError(null)
         await fbSignOut(auth)
+        // One person's listening shouldn't greet the next one to sign in here.
+        disconnectSpotify()
       },
       async linkGoogle() {
         setError(null)

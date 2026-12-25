@@ -7,6 +7,7 @@ import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 import SharingCard from '../components/SharingCard'
 import DeviceCheck from '../components/DeviceCheck'
 import DiscogsCard from '../components/DiscogsCard'
+import SpotifyCard from '../components/SpotifyCard'
 import { TemplateDownload } from './Import'
 
 export default function Members() {
@@ -185,13 +186,7 @@ export default function Members() {
 
       <h2 className="settings-group">Connections</h2>
       <DiscogsCard />
-      <div className="settings-card">
-        <h3>Spotify</h3>
-        <p className="muted">Your Spotify data export ranks the albums worth buying.</p>
-        <Link to="/buy" className="btn">
-          Upload or update it in Buy
-        </Link>
-      </div>
+      <SpotifyCard />
 
       <h2 className="settings-group">Data</h2>
       <div className="settings-card">
