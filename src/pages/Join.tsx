@@ -1,7 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { readInvite } from '../lib/accounts'
+import {
+  LEAVING_MS,
+  googleProblem,
+  googleUrl,
+  prefersRedirect,
+  takeGoogleReturn,
+} from '../lib/googleRedirect'
 import type { Invite } from '../lib/accounts'
 
 /** ADR-048: /join/:accountId/:code — accept an invite to a shared shelf. */
@@ -11,11 +18,46 @@ export default function Join() {
   const navigate = useNavigate()
   const [invite, setInvite] = useState<Invite | null | 'loading'>('loading')
   const [state, setState] = useState<'idle' | 'joining' | 'invalid'>('idle')
+  const [problem, setProblem] = useState<string | null>(null)
 
   useEffect(() => {
     if (!user) return
     void readInvite(target, code).then(setInvite)
   }, [user, target, code])
+
+  async function join(idToken?: string) {
+    setState('joining')
+    setProblem(null)
+    const result = await joinWithInvite(target, code, idToken)
+    if (result === 'joined') navigate('/', { replace: true })
+    else setState(result === 'invalid' ? 'invalid' : 'idle')
+  }
+
+  // Back from Google (ADR-060): finish joining.
+  const joinRef = useRef(join)
+  joinRef.current = join
+  const ready = Boolean(user)
+  useEffect(() => {
+    if (!ready) return
+    const back = takeGoogleReturn('join')
+    if (!back) return
+    if ('idToken' in back) void joinRef.current(back.idToken)
+    else setProblem(googleProblem[back.problem])
+  }, [ready])
+
+  async function accept() {
+    // Someone already signed in with Google needs no trip.
+    if (!prefersRedirect() || (user && !user.isAnonymous)) return join()
+    setState('joining')
+    setProblem(null)
+    try {
+      window.location.assign(await googleUrl({ action: 'join', path: `/join/${target}/${code}` }))
+      setTimeout(() => setState((s) => (s === 'joining' ? 'idle' : s)), LEAVING_MS)
+    } catch {
+      setState('idle')
+      setProblem(googleProblem.start)
+    }
+  }
 
   if (accountId === target) {
     return (
@@ -39,13 +81,6 @@ export default function Join() {
         <p className="muted">Ask for a new link from Settings → Share this shelf.</p>
       </section>
     )
-  }
-
-  async function accept() {
-    setState('joining')
-    const result = await joinWithInvite(target, code)
-    if (result === 'joined') navigate('/', { replace: true })
-    else setState(result === 'invalid' ? 'invalid' : 'idle')
   }
 
   return (
@@ -72,7 +107,15 @@ export default function Join() {
           >
             {state === 'joining' ? 'Joining…' : 'Sign in with Google and join'}
           </button>
-          {error && <p className="error">{error}</p>}
+          {prefersRedirect() && user?.isAnonymous && (
+            <p className="muted small">
+              Google opens on a full page, then brings you back here. Stuck there?{' '}
+              <button type="button" className="linklike" onClick={() => void join()}>
+                Use a pop-up instead
+              </button>
+            </p>
+          )}
+          {(problem ?? error) && <p className="error">{problem ?? error}</p>}
         </>
       )}
     </section>

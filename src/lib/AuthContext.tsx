@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  linkWithCredential,
   linkWithPopup,
   signInAnonymously,
   signInWithEmailAndPassword,
@@ -41,13 +42,18 @@ interface AuthState {
   /** True when accountId is someone else's collection this user joined. */
   joined: boolean
   /** Sign in with Google if needed, then join the collection the invite is for. */
-  joinWithInvite: (accountId: string, code: string) => Promise<'joined' | 'invalid' | 'failed'>
+  joinWithInvite: (
+    accountId: string,
+    code: string,
+    idToken?: string,
+  ) => Promise<'joined' | 'invalid' | 'failed'>
   /** Leave a shared collection and go back to this user's own. */
   leaveShared: () => Promise<void>
   /** True until the first onAuthStateChanged fires — avoids a sign-in flash on reload. */
   loading: boolean
   error: string | null
-  signInWithGoogle: () => Promise<void>
+  /** With an ID token (ADR-060) there is no pop-up; the same goes for the two below. */
+  signInWithGoogle: (idToken?: string) => Promise<void>
   signInWithEmail: (email: string, password: string) => Promise<void>
   registerWithEmail: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
@@ -56,7 +62,7 @@ interface AuthState {
    * the same uid — and so the same collection. Resolves 'exists' when that
    * Google account already has its own Spindex collection.
    */
-  linkGoogle: () => Promise<'linked' | 'exists' | 'failed'>
+  linkGoogle: (idToken?: string) => Promise<'linked' | 'exists' | 'failed'>
   /**
    * After linkGoogle resolved 'exists': switch to that collection with the
    * credential from the first popup (a second popup would be blocked), copying
@@ -84,6 +90,8 @@ function readableAuthError(err: unknown): string {
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return 'Sign-in was cancelled.'
+    case 'auth/popup-blocked':
+      return 'This browser blocked the Google window. Allow pop-ups for this site, then try again.'
     case 'auth/unauthorized-domain':
       return 'This domain is not authorized for sign-in. Add it in the Firebase console (SETUP.md §2.5).'
     case 'auth/operation-not-allowed':
@@ -146,10 +154,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       joined: Boolean(user && accountId && accountId !== user.uid),
       loading,
       error,
-      async signInWithGoogle() {
+      async signInWithGoogle(idToken) {
         setError(null)
         try {
-          await signInWithPopup(auth, new GoogleAuthProvider())
+          if (idToken) await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
+          else await signInWithPopup(auth, new GoogleAuthProvider())
         } catch (err) {
           setError(readableAuthError(err))
         }
@@ -176,18 +185,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // One person's listening shouldn't greet the next one to sign in here.
         disconnectSpotify()
       },
-      async linkGoogle() {
+      async linkGoogle(idToken) {
         setError(null)
         const current = auth.currentUser
         if (!current) return 'failed'
+        const given = idToken ? GoogleAuthProvider.credential(idToken) : null
         try {
-          const result = await linkWithPopup(current, new GoogleAuthProvider())
+          const result = given
+            ? await linkWithCredential(current, given)
+            : await linkWithPopup(current, new GoogleAuthProvider())
           await renameDefaultMember(result.user)
           setUser(result.user)
           return 'linked'
         } catch (err) {
           if ((err as { code?: string })?.code === 'auth/credential-already-in-use') {
-            pending.current = GoogleAuthProvider.credentialFromError(err as never)
+            pending.current = given ?? GoogleAuthProvider.credentialFromError(err as never)
             return 'exists'
           }
           setError(readableAuthError(err))
@@ -218,21 +230,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return 'failed'
         }
       },
-      async joinWithInvite(target, code) {
+      async joinWithInvite(target, code, idToken) {
         setError(null)
+        const given = idToken ? GoogleAuthProvider.credential(idToken) : null
         try {
           let current = auth.currentUser
           // Joining needs a real Google identity: a silent account would be lost
           // with the browser's data, taking the access with it.
           if (!current || current.isAnonymous) {
             try {
-              current = current
-                ? (await linkWithPopup(current, new GoogleAuthProvider())).user
-                : (await signInWithPopup(auth, new GoogleAuthProvider())).user
+              current = given
+                ? (
+                    await (current
+                      ? linkWithCredential(current, given)
+                      : signInWithCredential(auth, given))
+                  ).user
+                : current
+                  ? (await linkWithPopup(current, new GoogleAuthProvider())).user
+                  : (await signInWithPopup(auth, new GoogleAuthProvider())).user
             } catch (err) {
               if ((err as { code?: string })?.code !== 'auth/credential-already-in-use') throw err
               // This Google account already uses Spindex: sign in to it as-is.
-              const credential = GoogleAuthProvider.credentialFromError(err as never)
+              const credential = given ?? GoogleAuthProvider.credentialFromError(err as never)
               if (!credential) throw err
               current = (await signInWithCredential(auth, credential)).user
             }

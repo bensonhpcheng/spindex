@@ -4,6 +4,7 @@ import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
+import SyncCard from '../components/SyncCard'
 import SharingCard from '../components/SharingCard'
 import DeviceCheck from '../components/DeviceCheck'
 import DiscogsCard from '../components/DiscogsCard'
@@ -11,7 +12,19 @@ import SpotifyCard from '../components/SpotifyCard'
 import { TemplateDownload } from './Import'
 
 export default function Members() {
-  const { user, accountId, linkGoogle, switchToExisting, signOut } = useAuth()
+  return (
+    <section className="settings">
+      <h1 className="settings-title">Settings</h1>
+      <h2 className="settings-group">Account</h2>
+      {/* Outside the part that waits for a shelf: switching shelves mustn't lose its message. */}
+      <SyncCard />
+      <ShelfSettings />
+    </section>
+  )
+}
+
+function ShelfSettings() {
+  const { accountId } = useAuth()
   const { members, loading } = useMembers(accountId)
 
   const [newName, setNewName] = useState('')
@@ -52,62 +65,8 @@ export default function Members() {
     }
   }
 
-  async function onBackup() {
-    const result = await linkGoogle()
-    if (result !== 'exists') return
-    const ok = window.confirm(
-      'This Google account already has your Spindex collection. Load it on this device? ' +
-        'Any records added on this device so far will be copied into it.',
-    )
-    if (!ok) return
-    const moved = await switchToExisting()
-    setMessage(
-      moved === 'failed'
-        ? 'Could not switch collections. Please try again.'
-        : moved > 0
-          ? `Switched. ${moved} ${moved === 1 ? 'record' : 'records'} from this device were added.`
-          : 'Switched to your backed-up collection.',
-    )
-  }
-
   return (
-    <section className="settings">
-      <h1 className="settings-title">Settings</h1>
-
-      <h2 className="settings-group">Account</h2>
-      <div className="settings-card">
-        <h3>Sync &amp; backup</h3>
-        {user?.isAnonymous ? (
-          <>
-            <p className="sync-state">
-              <span className="status-dot status-dot-warn" aria-hidden="true" /> This device only
-            </p>
-            <p className="muted">
-              Connect a Google account to see the same collection on your phone, computer and the
-              record-station iPad, and to keep it if this browser&rsquo;s data is cleared. Do this
-              on every device, with the same Google account.
-            </p>
-            <button type="button" className="btn btn-primary" onClick={() => void onBackup()}>
-              Sync with Google
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="sync-state">
-              <span className="status-dot" aria-hidden="true" /> Synced
-              {user?.email ? ` as ${user.email}` : ''}
-            </p>
-            <p className="muted">
-              On another device, open Spindex, go to Settings and choose Sync with Google with the
-              same account.
-            </p>
-            <button type="button" className="btn" onClick={() => void signOut()}>
-              Sign out of this device
-            </button>
-          </>
-        )}
-      </div>
-
+    <>
       <SharingCard members={members} />
 
       <h3>Owner labels</h3>
@@ -206,6 +165,6 @@ export default function Members() {
         </Link>
       </div>
       <DeviceCheck />
-    </section>
+    </>
   )
 }

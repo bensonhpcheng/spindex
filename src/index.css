@@ -3488,3 +3488,8 @@ body.now-playing {
 .settings-card form + .muted {
   margin-top: 0.9rem;
 }
+
+.sync-note {
+  margin: 0.75rem 0 0;
+  font-weight: 650;
+}

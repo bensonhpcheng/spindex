@@ -153,6 +153,17 @@ Direct link: `https://console.firebase.google.com/project/<PROJECT_ID>/authentic
 
 Skip this and Google sign-in fails silently in production.
 
+### 2.6 Let Google send iPhones and iPads back (ADR-060)
+
+Apple devices sign in with a full page instead of a pop-up, so Google must know the address to return to.
+
+1. Open `https://console.cloud.google.com/apis/credentials?project=<PROJECT_ID>`
+2. Under **OAuth 2.0 Client IDs**, open **Web client (auto created by Google Service)**
+3. **Authorized redirect URIs → Add URI →** `https://bensonhpcheng.github.io/spindex/` (with the last slash). Leave the existing one.
+4. **Save.** Google says it can take from five minutes to a few hours.
+
+Without it, Google shows `Error 400: redirect_uri_mismatch`.
+
 ### 2.6 Deploy security rules — required before the app can read or write
 
 Firestore was created in **production mode**, which denies everything. The app stays broken until the rules from T-02 are deployed.

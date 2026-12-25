@@ -9,6 +9,7 @@ import {
   spotifyMessage,
   useSpotify,
 } from '../lib/spotifyApi'
+import { LEAVING_MS } from '../lib/googleRedirect'
 import SpotifyMark from './SpotifyMark'
 
 /** ADR-059: Settings → Spotify. Optional; the zip upload works without it. */
@@ -30,6 +31,7 @@ export default function SpotifyCard() {
     setLeaving(true)
     try {
       window.location.assign(await loginUrl(clientId))
+      setTimeout(() => setLeaving(false), LEAVING_MS)
     } catch {
       setLeaving(false)
       setError('This browser couldn’t start the login. Turn off private browsing and try again.')

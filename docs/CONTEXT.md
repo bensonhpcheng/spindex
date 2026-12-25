@@ -287,6 +287,11 @@ Architectural decision records and their rationale.
   - *Policy shapes the feature:* Spotify forbids derived listening metrics and profiles from its content, and its own examples say not to store listening data. So this data is **never** mixed into the Buy ranking and never written to Firestore. It is a separate Spotify tab in Buy: saved albums, and the albums behind the top songs of the last 4 weeks, in Spotify's order, minus what is owned. Held in memory for up to an hour. Artwork is unmodified, links back, and is kept out of the offline image cache.
   - *Login:* Authorization Code with PKCE. Spotify returns to the site root with `?code=`, which `main.tsx` takes out of the address before drawing, because the router lives after the `#`. Only the login is stored, in this browser; signing out of Spindex or Disconnect deletes it.
   - *Client ID:* pasted in Settings, or set once in `spotifyApi.ts` for every device. It is public by design. The Client Secret is never used.
+- **ADR-060 (Google sign-in without a pop-up on iPhone and iPad) — amends ADR-042, 048:** Owner report, 2026-12-25: Sync with Google leads nowhere on an iPad. Home Screen apps there often never hear back from `linkWithPopup`, and Settings never showed the sign-in error either.
+  - *Decision:* on Apple touch devices, go to Google on the whole page (`response_type=id_token`), read the answer from the `#` before the router does, check state and nonce, then `linkWithCredential`. Syncing, joining by invite and the fallback sign-in screen all use it. Computers and Android keep the pop-up; Apple devices keep it as a second choice.
+  - *Not `signInWithRedirect`:* Safari needs Firebase's helper page on the app's own domain, which GitHub Pages can't provide.
+  - *Cost:* one console step (SETUP §2.6). The client ID is asked from Firebase at sign-in, so nothing is configured in the app.
+  - *Settings:* "This account already has a shelf" is now a step in the card, not a browser dialog, and failures are shown there.
 
 ---
 

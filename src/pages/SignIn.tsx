@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../lib/AuthContext'
+import { googleProblem, googleUrl, prefersRedirect, takeGoogleReturn } from '../lib/googleRedirect'
 
 export default function SignIn() {
   const { signInWithGoogle, signInWithEmail, registerWithEmail, error } = useAuth()
@@ -7,6 +8,27 @@ export default function SignIn() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  // Back from Google (ADR-060).
+  const signIn = useRef(signInWithGoogle)
+  signIn.current = signInWithGoogle
+  useEffect(() => {
+    const back = takeGoogleReturn('signin')
+    if (!back) return
+    if ('idToken' in back) void signIn.current(back.idToken)
+    else setProblem(googleProblem[back.problem])
+  }, [])
+
+  async function onGoogle() {
+    setProblem(null)
+    if (!prefersRedirect()) return signInWithGoogle()
+    try {
+      window.location.assign(await googleUrl({ action: 'signin' }))
+    } catch {
+      setProblem(googleProblem.start)
+    }
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -24,7 +46,7 @@ export default function SignIn() {
       <h2>{mode === 'signin' ? 'Sign in' : 'Create an account'}</h2>
       <p>Spindex keeps track of the records you already own.</p>
 
-      <button type="button" onClick={() => void signInWithGoogle()} disabled={busy}>
+      <button type="button" onClick={() => void onGoogle()} disabled={busy}>
         Continue with Google
       </button>
 
@@ -57,9 +79,9 @@ export default function SignIn() {
         </button>
       </form>
 
-      {error && (
+      {(problem ?? error) && (
         <p role="alert" className="error">
-          {error}
+          {problem ?? error}
         </p>
       )}
 
