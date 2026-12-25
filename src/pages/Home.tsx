@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
-import { FORMAT_LABELS, filterRecords, matchingTrack, sortRecords } from '../lib/records'
+import { FORMAT_LABELS, albumYear, filterRecords, matchingTrack, sortRecords } from '../lib/records'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
 import EmptyShelf from '../components/EmptyShelf'
@@ -68,7 +68,7 @@ export default function Home() {
                           <span className="list-title">{r.title}</span>
                           <span className="list-artist">
                             {r.artist}
-                            {r.year ? ` · ${r.year}` : ''}
+                            {albumYear(r) ? ` · ${albumYear(r)}` : ''}
                             {r.format !== 'vinyl' ? ` · ${FORMAT_LABELS[r.format]}` : ''}
                           </span>
                           {matchingTrack(r, q) && (

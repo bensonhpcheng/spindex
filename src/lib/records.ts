@@ -82,7 +82,10 @@ export interface CollectionRecord {
   id: string
   artist: string
   title: string
+  /** The album's original release (ADR-055). */
   year: number | null
+  /** When this copy was pressed. Absent unless known (ADR-055). */
+  pressYear?: number | null
   format: Format
   coverUrl: string | null
   ownerMemberId: string
@@ -118,6 +121,8 @@ export interface RecordInput {
   artist: string
   title: string
   year: number | null
+  /** ADR-055. Omitted when unknown; null clears it. */
+  pressYear?: number | null
   ownerMemberId: string
   notes: string | null
   /** From a search result or "Find covers" (T-21). Null for typed entries. */
@@ -163,6 +168,8 @@ export function buildNewRecord(input: RecordInput, extras: ImportExtras = {}) {
     artist: input.artist,
     title: input.title,
     year: input.year,
+    // Written only when known, so other saves work with rules older than ADR-055.
+    ...(input.pressYear ? { pressYear: input.pressYear } : {}),
     format: input.format ?? 'vinyl',
     edition: input.edition ?? 'standard',
     variant: input.variant ?? null,
@@ -200,6 +207,7 @@ export function buildRecordUpdate(
     artist: input.artist,
     title: input.title,
     year: input.year,
+    ...(input.pressYear !== undefined ? { pressYear: input.pressYear } : {}),
     ownerMemberId: input.ownerMemberId,
     notes: input.notes,
     coverUrl: input.coverUrl,
@@ -209,6 +217,15 @@ export function buildRecordUpdate(
   }
 }
 
+type Years = { year: number | null; pressYear?: number | null }
+
+/** The year to sort, count and list by: the original, or the pressing's if that's all we know. */
+export const albumYear = (r: Years): number | null => r.year ?? r.pressYear ?? null
+
+/** "2016 pressing", only when it adds something to the original year (ADR-055). */
+export const pressingYearLabel = (r: Years): string | null =>
+  r.pressYear && r.pressYear !== r.year ? `${r.pressYear} pressing` : null
+
 export const MAX_TEXT = 200
 export const MAX_NOTES = 2000
 const FIRST_RECORD_YEAR = 1888
@@ -217,6 +234,7 @@ export interface RecordFormValues {
   artist: string
   title: string
   year: string
+  pressYear?: string
   ownerMemberId: string
   notes: string
   coverUrl?: string
@@ -237,7 +255,6 @@ export function validateRecord(
   const artist = values.artist.trim()
   const title = values.title.trim()
   const notes = values.notes.trim()
-  const yearRaw = values.year.trim()
 
   if (!artist) errors.artist = 'Who made it?'
   else if (artist.length > MAX_TEXT) errors.artist = `Keep it under ${MAX_TEXT} characters.`
@@ -245,13 +262,18 @@ export function validateRecord(
   if (!title) errors.title = 'What is it called?'
   else if (title.length > MAX_TEXT) errors.title = `Keep it under ${MAX_TEXT} characters.`
 
-  let year: number | null = null
-  if (yearRaw) {
-    year = Number(yearRaw)
-    if (!/^\d{4}$/.test(yearRaw) || year < FIRST_RECORD_YEAR || year > currentYear + 1) {
-      errors.year = `Use a year between ${FIRST_RECORD_YEAR} and ${currentYear + 1}, or leave it blank.`
+  const readYear = (key: 'year' | 'pressYear'): number | null => {
+    const raw = (values[key] ?? '').trim()
+    if (!raw) return null
+    const n = Number(raw)
+    if (!/^\d{4}$/.test(raw) || n < FIRST_RECORD_YEAR || n > currentYear + 1) {
+      errors[key] =
+        `Use a year between ${FIRST_RECORD_YEAR} and ${currentYear + 1}, or leave it blank.`
     }
+    return n
   }
+  const year = readYear('year')
+  const pressYear = readYear('pressYear')
 
   if (!values.ownerMemberId) errors.ownerMemberId = 'Choose who owns it.'
   if (notes.length > MAX_NOTES) errors.notes = `Notes are limited to ${MAX_NOTES} characters.`
@@ -265,6 +287,7 @@ export function validateRecord(
       artist,
       title,
       year,
+      ...(pressYear ? { pressYear } : {}),
       ownerMemberId: values.ownerMemberId,
       notes: notes || null,
       // https links or small uploaded photos; anything else is dropped rather than stored.
@@ -314,7 +337,7 @@ function addedMillis(r: Sortable): number {
 export function sortRecords<T extends Sortable>(records: readonly T[], key: SortKey): T[] {
   const byArtistThenYear = (a: T, b: T) =>
     collator.compare(sortableName(a.artist), sortableName(b.artist)) ||
-    (a.year ?? 9999) - (b.year ?? 9999) ||
+    (albumYear(a) ?? 9999) - (albumYear(b) ?? 9999) ||
     collator.compare(a.title, b.title)
 
   const compare: Record<SortKey, (a: T, b: T) => number> = {
@@ -324,7 +347,7 @@ export function sortRecords<T extends Sortable>(records: readonly T[], key: Sort
     title: (a, b) => collator.compare(sortableName(a.title), sortableName(b.title)),
     // Unknown years go last rather than pretending to be year 0.
     year: (a, b) =>
-      (a.year ?? Number.POSITIVE_INFINITY) - (b.year ?? Number.POSITIVE_INFINITY) ||
+      (albumYear(a) ?? Number.POSITIVE_INFINITY) - (albumYear(b) ?? Number.POSITIVE_INFINITY) ||
       byArtistThenYear(a, b),
   }
   return [...records].sort(compare[key])
@@ -395,13 +418,14 @@ export function collectionStats(
     formatCounts.set(f, (formatCounts.get(f) ?? 0) + 1)
   }
   const artists = new Set(records.map((r) => sortableName(r.artist)))
-  const years = records.map((r) => r.year).filter((y): y is number => y !== null)
+  const years = records.map(albumYear).filter((y): y is number => y !== null)
   const memberCounts = new Map<string, number>()
   const decadeCounts = new Map<number, number>()
   for (const r of records) {
     memberCounts.set(r.ownerMemberId, (memberCounts.get(r.ownerMemberId) ?? 0) + 1)
-    if (r.year !== null) {
-      const decade = Math.floor(r.year / 10) * 10
+    const year = albumYear(r)
+    if (year !== null) {
+      const decade = Math.floor(year / 10) * 10
       decadeCounts.set(decade, (decadeCounts.get(decade) ?? 0) + 1)
     }
   }

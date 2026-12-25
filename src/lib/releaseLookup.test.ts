@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { barcodeForms, findPressings, pressingLine, readCode, validBarcode } from './releaseLookup'
+import {
+  barcodeForms,
+  findPressings,
+  originalYear,
+  pressingLine,
+  readCode,
+  validBarcode,
+} from './releaseLookup'
 import { buildNewRecord, buildRecordUpdate } from './records'
 
 const json = (body: unknown, ok = true) =>
@@ -49,7 +56,9 @@ describe('finding the pressing (ADR-054)', () => {
       releaseId: 'r1',
       artist: 'The Lanterns & Alice',
       title: 'Night Garden',
-      year: 1974,
+      groupId: null,
+      pressYear: 1974,
+      year: null,
       format: 'vinyl',
       edition: 'exclusive',
       variant: 'Shop exclusive, green vinyl',
@@ -108,6 +117,16 @@ describe('finding the pressing (ADR-054)', () => {
     await expect(
       findPressings({ kind: 'catalog', value: 'X 1' }, 'vinyl', refused as never),
     ).rejects.toThrow()
+  })
+})
+
+describe('the album’s original year (ADR-055)', () => {
+  it('reads the first release, and shrugs when it cannot', async () => {
+    const f = vi.fn((_url: string) => json({ 'first-release-date': '1972-02-12' }))
+    expect(await originalYear('g1', f as never, 0)).toBe(1972)
+    expect(f.mock.calls[0][0]).toContain('/release-group/g1')
+    expect(await originalYear('g1', (() => json({})) as never, 0)).toBeNull()
+    expect(await originalYear('g1', (() => json({}, false)) as never, 0)).toBeNull()
   })
 })
 

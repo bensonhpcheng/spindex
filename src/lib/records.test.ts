@@ -3,10 +3,12 @@ import type { Timestamp } from 'firebase/firestore'
 import {
   FORMATS,
   RESERVED_FIELDS,
+  albumYear,
   buildNewRecord,
   buildRecordUpdate,
   collectionStats,
   filterRecords,
+  pressingYearLabel,
   sortRecords,
   sortableName,
   validateRecord,
@@ -250,5 +252,33 @@ describe('formats (ADR-045)', () => {
       { format: 'cd', count: 1 },
     ])
     expect(filterByFormat(shelf, 'cd')).toHaveLength(1)
+  })
+})
+
+describe('original and pressing year (ADR-055)', () => {
+  const values = { artist: 'Bob', title: 'Low Tide', year: '1972', ownerMemberId: 'm', notes: '' }
+  const input = (pressYear: string) => {
+    const r = validateRecord({ ...values, pressYear }, 2026)
+    if (!r.ok) throw new Error('invalid')
+    return r.input
+  }
+
+  it('saves the pressing year only when there is one', () => {
+    expect(buildNewRecord(input('2016'))).toMatchObject({ year: 1972, pressYear: 2016 })
+    expect(buildNewRecord(input(''))).not.toHaveProperty('pressYear')
+    expect(buildRecordUpdate(input(''))).not.toHaveProperty('pressYear')
+    expect(buildRecordUpdate({ ...input(''), pressYear: null })).toMatchObject({ pressYear: null })
+    expect(validateRecord({ ...values, pressYear: '16' }, 2026)).toMatchObject({
+      ok: false,
+      errors: { pressYear: expect.any(String) },
+    })
+  })
+
+  it('names the pressing only when it differs, and sorts by the original', () => {
+    expect(pressingYearLabel({ year: 1972, pressYear: 2016 })).toBe('2016 pressing')
+    expect(pressingYearLabel({ year: 1972, pressYear: 1972 })).toBeNull()
+    expect(pressingYearLabel({ year: 1972 })).toBeNull()
+    expect(albumYear({ year: 1972, pressYear: 2016 })).toBe(1972)
+    expect(albumYear({ year: null, pressYear: 2016 })).toBe(2016)
   })
 })

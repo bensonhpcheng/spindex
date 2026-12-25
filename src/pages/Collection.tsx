@@ -5,6 +5,7 @@ import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
 import {
   EDITION_LABELS,
+  albumYear,
   FORMAT_LABELS,
   SORT_KEYS,
   SORT_LABELS,
@@ -209,7 +210,7 @@ function GridItem({ record, owner }: { record: CollectionRecord; owner?: Member 
               {EDITION_TAGS[record.edition]}
             </span>
           )}
-          {record.year && <span className="shelf-year">{record.year}</span>}
+          {albumYear(record) && <span className="shelf-year">{albumYear(record)}</span>}
         </span>
       </Link>
     </li>
@@ -226,7 +227,7 @@ function ListItem({ record, owner }: { record: CollectionRecord; owner?: Member 
           <span className="list-artist">{record.artist}</span>
         </span>
         {record.format === 'cd' && <span className="format-tag">CD</span>}
-        <span className="list-year">{record.year ?? '—'}</span>
+        <span className="list-year">{albumYear(record) ?? '—'}</span>
         {owner && (
           <span className="owner-tag">
             <span className="chip chip-sm" style={{ background: owner.color }} aria-hidden="true" />

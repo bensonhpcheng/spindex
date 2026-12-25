@@ -49,10 +49,18 @@ export function templateColumns(
     {
       header: 'Release Year',
       required: false,
-      help: `Four digits, ${FIRST_YEAR}–${year + 1}. Blank if unknown.`,
+      help: `When the album first came out: four digits, ${FIRST_YEAR}–${year + 1}. Blank if unknown.`,
       range: [FIRST_YEAR, year + 1],
       width: 13,
       example: ['1971', '1970'],
+    },
+    {
+      header: 'Pressing Year',
+      required: false,
+      help: 'When your copy was made, if you know it (often later than the release). Blank if unknown.',
+      range: [FIRST_YEAR, year + 1],
+      width: 13,
+      example: ['', '2009'],
     },
     {
       header: 'Format',

@@ -53,6 +53,7 @@ export default function RecordEditor() {
           artist: existing?.artist ?? params.get('artist') ?? '',
           title: existing?.title ?? params.get('title') ?? '',
           year: existing?.year?.toString() ?? '',
+          pressYear: existing?.pressYear?.toString() ?? '',
           ownerMemberId: existing?.ownerMemberId ?? defaultOwner,
           notes: existing?.notes ?? '',
           coverUrl: existing?.coverUrl ?? '',
@@ -70,7 +71,9 @@ export default function RecordEditor() {
               ? await tracksForRelease(pressing.releaseId).catch(() => null)
               : null) ?? (await findTracklist(input.artist, input.title, input.format ?? 'vinyl'))
           if (existing) {
-            updateRecord(accountId, existing.id, input, extras)
+            // ADR-055: emptying the pressing year has to be said out loud, or it would stay.
+            const cleared = existing.pressYear && !input.pressYear ? { pressYear: null } : {}
+            updateRecord(accountId, existing.id, { ...input, ...cleared }, extras)
             if (pressing && !existing.tracks?.length) {
               const id = existing.id
               void tracks()

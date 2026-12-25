@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
-import { EDITION_LABELS, FORMAT_LABELS } from '../lib/records'
+import { EDITION_LABELS, FORMAT_LABELS, pressingYearLabel } from '../lib/records'
 import { timesLabel } from '../lib/spins'
 import { deleteRecord, useRecords } from '../lib/recordsStore'
 import { spotifySearchUrl } from '../lib/spotify'
@@ -66,16 +66,26 @@ export default function RecordDetail() {
             {record.edition &&
               record.edition !== 'standard' &&
               ` · ${EDITION_LABELS[record.edition]}`}
+            {pressingYearLabel(record) && ` · ${pressingYearLabel(record)}`}
           </p>
-          <h2 className="detail-title">{record.title}</h2>
+          <h2 className="detail-title">
+            {record.title}
+            {record.year && <span className="detail-year"> ({record.year})</span>}
+          </h2>
           <p className="detail-artist">{record.artist}</p>
           {record.variant && <p className="detail-variant">{record.variant}</p>}
 
           <dl className="facts">
             <div>
-              <dt>Year</dt>
+              <dt>Original year</dt>
               <dd>{record.year ?? 'Unknown'}</dd>
             </div>
+            {pressingYearLabel(record) && (
+              <div>
+                <dt>Pressing year</dt>
+                <dd>{record.pressYear}</dd>
+              </div>
+            )}
             {members.length > 1 && (
               <div>
                 <dt>Owner</dt>

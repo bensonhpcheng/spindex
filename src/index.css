@@ -2717,3 +2717,22 @@ body.station main {
   justify-content: center;
   gap: 0.75rem;
 }
+
+/* ── Original and pressing year (ADR-055) ──────────────────────────────── */
+
+.year-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+
+.year-help {
+  margin: -0.5rem 0 0;
+}
+
+.detail-year {
+  color: var(--muted);
+  font-size: 0.6em;
+  font-weight: 400;
+  white-space: nowrap;
+}

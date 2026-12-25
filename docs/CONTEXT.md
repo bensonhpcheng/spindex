@@ -260,6 +260,11 @@ Architectural decision records and their rationale.
   - *Filling in:* one match fills the form, several are listed (the chosen format first). Nothing saves until the form is. The year is the pressing's. Release type "Live" and the release's notes set the edition and details, without replacing ones typed by hand; an uploaded cover photo is kept.
   - *Stored:* `label` as "Harbor SD 3-500", the same shape as the sheet's Label / Catalog # column, plus `catalogNo`. Both were already in the rules, so no rules change. The scanned release's own tracklist is tried before the search by name.
   - *Not done:* the barcode itself isn't stored (needs a rules change). Real MusicBrainz/iTunes answers and a real camera are untested from the build sandbox; the decoder was tested end to end with a simulated camera.
+- **ADR-055 (Original year and pressing year):** Owner idea, 2026-12-25: keep the original release year in the title and use the pressing's year. Kept both, but as two fields: a year inside the title breaks the duplicate warning.
+  - *Model:* `year` is the album's original year, so existing records need no migration. New optional `pressYear` is when this copy was made. Supersedes ADR-054's "the year is the pressing's". It is written only when known, so ordinary saves keep working with older rules; saving a pressing year needs the new rules published.
+  - *Shown:* "Title (1972)" with "2016 pressing" on the record page, and only the original when they match. Sorting, decades and lists use `albumYear` (original, else pressing).
+  - *Scan:* the pressing's date fills Pressing year; one more MusicBrainz request (release-group `first-release-date`) fills Original year, never over a year typed meanwhile. iTunes' date is taken as the original.
+  - *Sheet:* template and importer gain "Pressing Year"; "Release Year" means the original.
 
 ---
 

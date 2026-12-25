@@ -66,8 +66,18 @@ describe('template ↔ importer ↔ database rules', () => {
       format: 'cd',
       edition: 'live',
       variant: 'Recorded live, August 1969',
+      year: 1970,
+      pressYear: 2009,
       ownerMemberId: 'b',
     })
+  })
+
+  it('says so when a pressing year is not a year', () => {
+    const csv = 'Artist,Album Title,Release Year,Pressing Year\nEagles,Desperado,1973,repress\n'
+    const [row] = buildImportRows(csv, [], members, 'a').rows
+    expect(row.input).toMatchObject({ year: 1973 })
+    expect(row.input).not.toHaveProperty('pressYear')
+    expect(row.warnings).toEqual([expect.stringMatching(/Pressing year “repress”/)])
   })
 
   it('flags cells the database would reject instead of dropping them silently', () => {

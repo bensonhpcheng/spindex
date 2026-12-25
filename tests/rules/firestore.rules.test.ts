@@ -361,6 +361,14 @@ describe('tracklists (ADR-047)', () => {
     await assertFails(updateDoc(ref, { tracks: Array.from({ length: 151 }, () => track) }))
   })
 
+  it('stores a pressing year, and refuses one that is not a year (ADR-055)', async () => {
+    const ref = doc(aliceDb(), 'accounts', ALICE, 'records', 'record-1')
+    await assertSucceeds(updateDoc(ref, { year: 1972, pressYear: 2016 }))
+    await assertSucceeds(updateDoc(ref, { pressYear: null }))
+    await assertFails(updateDoc(ref, { pressYear: '2016' }))
+    await assertFails(updateDoc(ref, { pressYear: 20160 }))
+  })
+
   it('stores an edition and its details, and refuses unknown editions (ADR-049)', async () => {
     const ref = doc(aliceDb(), 'accounts', ALICE, 'records', 'record-1')
     const t = serverTimestamp()

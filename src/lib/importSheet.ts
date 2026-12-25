@@ -65,6 +65,7 @@ type Column =
   | 'artist'
   | 'title'
   | 'year'
+  | 'pressYear'
   | 'label'
   | 'pressing'
   | 'genre'
@@ -84,6 +85,7 @@ export const MAX_GENRES = 20
 const HEADER_ALIASES: Record<Column, RegExp> = {
   artist: /^(artist|band|artist\/band|artist \/ band)$/,
   title: /^(album|title|album title|album name|record)$/,
+  pressYear: /^(pressing year|press year|pressed|year pressed|reissue year)$/,
   year: /^(year|release year|released)$/,
   label: /^(label|label \/ catalog #|label\/catalog #|catalog|catalog #|label \/ catalog)$/,
   pressing: /^(country|pressing|country\/pressing info|country \/ pressing info|pressing info)$/,
@@ -207,6 +209,9 @@ export function buildImportRows(
         warnings.push(`Owner “${ownerCell}” isn’t an owner label yet — add it, or pick one below.`)
       if (get('year') && !yearRaw)
         warnings.push(`Year “${get('year')}” isn’t a 4-digit year — left blank.`)
+      const pressYearRaw = get('pressYear').match(/\d{4}/)?.[0] ?? ''
+      if (get('pressYear') && !pressYearRaw)
+        warnings.push(`Pressing year “${get('pressYear')}” isn’t a 4-digit year — left blank.`)
       const formatCell = get('format')
       if (
         formatCell &&
@@ -237,6 +242,7 @@ export function buildImportRows(
         artist: get('artist'),
         title: get('title'),
         year: yearRaw,
+        pressYear: pressYearRaw,
         // An Owner column naming a member wins; otherwise the note suggests one (ADR-040).
         ownerMemberId: ownerMatch?.id ?? suggestOwner(note, members, defaultMemberId),
         notes,

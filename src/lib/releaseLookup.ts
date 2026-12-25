@@ -13,7 +13,11 @@ export interface Pressing {
   releaseId: string | null
   artist: string
   title: string
-  /** The year of this pressing, not of the first release. */
+  /** MusicBrainz's id for the album itself, whose first release is the original year. */
+  groupId: string | null
+  /** The year of this pressing. */
+  pressYear: number | null
+  /** The album's original year, when the source gives it straight away (iTunes does). */
   year: number | null
   /** Null when the source doesn't say, or it is neither vinyl nor CD. */
   format: Format | null
@@ -63,7 +67,7 @@ interface MbHit {
   disambiguation?: string
   'artist-credit'?: { name: string; joinphrase?: string }[]
   'label-info'?: { 'catalog-number'?: string | null; label?: { name?: string } | null }[]
-  'release-group'?: { 'secondary-types'?: string[] }
+  'release-group'?: { id?: string; 'secondary-types'?: string[] }
   media?: { format?: string | null }[]
 }
 
@@ -91,7 +95,9 @@ function toPressing(r: MbHit, wantedCatalogNo?: string): Pressing {
       .join('')
       .trim(),
     title: r.title,
-    year: Number(r.date?.slice(0, 4)) || null,
+    groupId: r['release-group']?.id ?? null,
+    pressYear: Number(r.date?.slice(0, 4)) || null,
+    year: null,
     format: formatOf(r.media),
     edition: live ? 'live' : editionFromRecord(r.title, r.disambiguation),
     variant: r.disambiguation?.trim().slice(0, MAX_VARIANT) || null,
@@ -123,6 +129,28 @@ async function musicBrainz(query: string, f: Fetch): Promise<MbHit[]> {
   return (await getJson<{ releases?: MbHit[] }>(url, f)).releases ?? []
 }
 
+/**
+ * The year the album first came out (ADR-055). A search result carries only its
+ * own pressing's date, so this is one more question, a second after the search
+ * (MusicBrainz allows one a second). Null when unknown or unreachable.
+ */
+export async function originalYear(
+  groupId: string,
+  f: Fetch = fetch,
+  waitMs = 1100,
+): Promise<number | null> {
+  await new Promise((r) => setTimeout(r, waitMs))
+  try {
+    const group = await getJson<{ 'first-release-date'?: string }>(
+      `https://musicbrainz.org/ws/2/release-group/${encodeURIComponent(groupId)}?fmt=json`,
+      f,
+    )
+    return Number(group['first-release-date']?.slice(0, 4)) || null
+  } catch {
+    return null
+  }
+}
+
 async function itunesByBarcode(code: string, f: Fetch): Promise<Pressing[]> {
   const url = 'https://itunes.apple.com/lookup?' + new URLSearchParams({ upc: code })
   const data = await getJson<{
@@ -140,6 +168,8 @@ async function itunesByBarcode(code: string, f: Fetch): Promise<Pressing[]> {
       releaseId: null,
       artist: r.artistName!,
       title: r.collectionName!,
+      groupId: null,
+      pressYear: null,
       year: Number(r.releaseDate?.slice(0, 4)) || null,
       format: null,
       edition: detectEdition(r.collectionName!),
@@ -212,5 +242,5 @@ export async function findPressings(
 /** "Vinyl · US · 1970 · Cotillion SD 3-500": how one pressing differs from the next. */
 export function pressingLine(p: Pressing): string {
   const format = p.format === 'vinyl' ? 'Vinyl' : p.format === 'cd' ? 'CD' : null
-  return [format, p.country, p.year, p.label, p.variant].filter(Boolean).join(' · ')
+  return [format, p.country, p.pressYear ?? p.year, p.label, p.variant].filter(Boolean).join(' · ')
 }

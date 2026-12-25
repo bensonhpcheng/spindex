@@ -3,7 +3,7 @@ import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
 import PressingLookup from './PressingLookup'
 import { findCover, imageLoads } from '../lib/covers'
-import { pressingLine } from '../lib/releaseLookup'
+import { originalYear, pressingLine } from '../lib/releaseLookup'
 import type { Pressing } from '../lib/releaseLookup'
 import { VARIOUS, isVarious } from '../lib/tracklist'
 import { isDataCover, photoToCover } from '../lib/coverImage'
@@ -15,7 +15,11 @@ import {
   FORMAT_LABELS,
   MAX_VARIANT,
   OFFERED_FORMATS,
+  albumYear,
+  coreTitle,
   detectEdition,
+  matchKey,
+  pressingYearLabel,
   findDuplicates,
   validateRecord,
 } from '../lib/records'
@@ -56,6 +60,7 @@ export default function RecordForm({
   // What the last lookup wrote, so a second scan replaces it but never what was typed.
   const filled = useRef<{ edition?: string; variant?: string }>({})
   const latestPick = useRef(0)
+  const [yearLookup, setYearLookup] = useState(false)
 
   async function usePressing(p: Pressing) {
     const run = ++latestPick.current
@@ -64,11 +69,17 @@ export default function RecordForm({
     setPressing(p)
     setErrors({})
     setCoverStatus(null)
+    // Another copy of the same album keeps its original year until a better answer comes.
+    const sameAlbum =
+      matchKey(p.artist) === matchKey(values.artist) &&
+      coreTitle(p.title) === coreTitle(values.title)
+    const startYear = p.year ? String(p.year) : sameAlbum ? values.year : ''
     setValues((v) => ({
       ...v,
       artist: p.artist,
       title: p.title,
-      year: p.year ? String(p.year) : '',
+      year: startYear,
+      pressYear: p.pressYear ? String(p.pressYear) : '',
       format: p.format ?? v.format,
       edition:
         (v.edition ?? 'standard') === 'standard' || v.edition === last.edition
@@ -78,6 +89,17 @@ export default function RecordForm({
       // Your own photo stays; any other cover belonged to whatever was here before.
       coverUrl: isDataCover(v.coverUrl ?? '') ? v.coverUrl : '',
     }))
+    // ADR-055: the album's first release, unless a year was typed meanwhile.
+    setYearLookup(Boolean(p.groupId))
+    if (p.groupId) {
+      void originalYear(p.groupId).then((found) => {
+        if (run !== latestPick.current) return
+        setYearLookup(false)
+        if (found) {
+          setValues((v) => (v.year === startYear ? { ...v, year: String(found) } : v))
+        }
+      })
+    }
     // This pressing's own photo, if there is one. Otherwise the cover stays empty
     // and is searched for on save, like any other record (ADR-050).
     if (p.coverUrl && (await imageLoads(p.coverUrl)) && run === latestPick.current) {
@@ -150,7 +172,14 @@ export default function RecordForm({
                 <span className="pressing-line">{pressingLine(pressing)}</span>
               )}
             </span>
-            <button type="button" className="linklike" onClick={() => setPressing(null)}>
+            <button
+              type="button"
+              className="linklike"
+              onClick={() => {
+                setPressing(null)
+                setValues((v) => ({ ...v, pressYear: '' }))
+              }}
+            >
               Not this pressing
             </button>
           </p>
@@ -160,8 +189,10 @@ export default function RecordForm({
             // Picked by name instead: the scanned label and tracklist no longer apply.
             latestPick.current++
             setPressing(null)
+            setYearLookup(false)
             setValues((v) => ({
               ...v,
+              pressYear: pressing ? '' : v.pressYear,
               artist: m.artist,
               title: m.title,
               year: m.year ? String(m.year) : v.year,
@@ -308,7 +339,8 @@ export default function RecordForm({
                 : ''}
             </strong>
             {dupes.length > 1 ? ` (${dupes.length} copies)` : ''}
-            {dupes[0].year ? ` — ${dupes[0].year}` : ''}
+            {albumYear(dupes[0]) ? ` — ${albumYear(dupes[0])}` : ''}
+            {dupes[0].year && pressingYearLabel(dupes[0]) ? `, ${pressingYearLabel(dupes[0])}` : ''}
             {members.length > 1 && members.find((m) => m.id === dupes[0].ownerMemberId)
               ? `, ${members.find((m) => m.id === dupes[0].ownerMemberId)!.name}’s`
               : ''}
@@ -316,16 +348,35 @@ export default function RecordForm({
           </p>
         )}
 
-        <Field label="Year" hint="Optional" error={errors.year}>
-          <input
-            value={values.year}
-            onChange={(e) => set('year')(e.target.value)}
-            inputMode="numeric"
-            maxLength={4}
-            placeholder="1971"
-            className="input-year"
-          />
-        </Field>
+        <div className="year-pair">
+          <Field
+            label="Original year"
+            hint={yearLookup ? 'Looking it up…' : 'Optional'}
+            error={errors.year}
+          >
+            <input
+              value={values.year}
+              onChange={(e) => set('year')(e.target.value)}
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="1971"
+              className="input-year"
+            />
+          </Field>
+          <Field label="Pressing year" hint="Optional" error={errors.pressYear}>
+            <input
+              value={values.pressYear ?? ''}
+              onChange={(e) => set('pressYear')(e.target.value)}
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="2016"
+              className="input-year"
+            />
+          </Field>
+        </div>
+        <p className="muted small year-help">
+          Original: when the album first came out. Pressing: when your copy was made.
+        </p>
 
         {/* ADR-039: single user — the owner picker appears only once there is a household. */}
         {members.length > 1 && (
