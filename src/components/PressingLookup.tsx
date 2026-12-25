@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
-import { findPressings, pressingLine, readCode } from '../lib/releaseLookup'
+import { Link } from 'react-router-dom'
+import { DiscogsNeeded, DiscogsRejected, completePressing, searchPressings } from '../lib/discogs'
+import { pressingLine, readCode } from '../lib/releaseLookup'
 import type { Pressing, SleeveCode } from '../lib/releaseLookup'
 import type { Format } from '../lib/records'
 import { useOnline } from '../lib/useOnline'
 import BarcodeScanner from './BarcodeScanner'
+import DiscogsCredit from './DiscogsCredit'
 import Icon from './Icon'
 import Sleeve from './Sleeve'
 
@@ -19,6 +22,7 @@ type State =
   | { kind: 'loading' }
   | { kind: 'none'; code: SleeveCode }
   | { kind: 'error'; raw: string }
+  | { kind: 'connect'; expired: boolean }
   | { kind: 'choose'; list: Pressing[] }
 
 /**
@@ -33,10 +37,20 @@ export default function PressingLookup({ format, onPick, onManual }: PressingLoo
   const [state, setState] = useState<State>({ kind: 'idle' })
   const latest = useRef(0)
 
-  function pick(p: Pressing) {
+  const [filter, setFilter] = useState('')
+  const [rejected, setRejected] = useState(false)
+
+  async function pick(p: Pressing) {
+    let full = p
+    if (p.discogsId && !p.tracks) {
+      const run = ++latest.current
+      setState({ kind: 'loading' })
+      full = await completePressing(p)
+      if (run !== latest.current) return
+    }
     setState({ kind: 'idle' })
     setNumber('')
-    onPick(p)
+    onPick(full)
   }
 
   async function lookUp(raw: string) {
@@ -45,14 +59,28 @@ export default function PressingLookup({ format, onPick, onManual }: PressingLoo
     const run = ++latest.current
     setState({ kind: 'loading' })
     try {
-      const list = await findPressings(code, format)
+      const { list, rejected } = await searchPressings(code, format)
       if (run !== latest.current) return
-      if (list.length === 1) pick(list[0])
+      setRejected(rejected)
+      setFilter('')
+      if (list.length === 1) await pick(list[0])
       else setState(list.length ? { kind: 'choose', list } : { kind: 'none', code })
-    } catch {
-      if (run === latest.current) setState({ kind: 'error', raw })
+    } catch (err) {
+      if (run !== latest.current) return
+      if (err instanceof DiscogsNeeded || err instanceof DiscogsRejected)
+        setState({ kind: 'connect', expired: err instanceof DiscogsRejected })
+      else setState({ kind: 'error', raw })
     }
   }
+
+  const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
+  const shown =
+    state.kind === 'choose'
+      ? state.list.filter((p) => {
+          const text = ` ${p.artist} ${p.title} ${pressingLine(p)}`.toLowerCase()
+          return words.every((w) => text.includes(` ${w}`)) // whole words from the start: "us", not "music"
+        })
+      : []
 
   if (!online) return null
 
@@ -70,8 +98,8 @@ export default function PressingLookup({ format, onPick, onManual }: PressingLoo
             e.preventDefault() // look it up; don't submit the record
             void lookUp(number)
           }}
-          placeholder="or catalog no."
-          aria-label="Catalog number or barcode"
+          placeholder="Catalog no. or Discogs link"
+          aria-label="Catalog number, barcode or Discogs link"
           autoComplete="off"
           autoCapitalize="characters"
           enterKeyHint="search"
@@ -105,6 +133,24 @@ export default function PressingLookup({ format, onPick, onManual }: PressingLoo
             .
           </p>
         )}
+        {state.kind === 'connect' && (
+          <p className="search-miss">
+            {state.expired
+              ? 'Discogs no longer accepts this device’s token. '
+              : 'Opening a Discogs link needs a free Discogs token. '}
+            <Link to="/members">Connect Discogs in Settings</Link>, or{' '}
+            <button type="button" className="linklike" onClick={onManual}>
+              enter it manually
+            </button>
+            .
+          </p>
+        )}
+        {rejected && state.kind !== 'loading' && state.kind !== 'connect' && (
+          <p className="search-miss">
+            Discogs no longer accepts this device&rsquo;s token, so this used MusicBrainz.{' '}
+            <Link to="/members">Reconnect in Settings</Link>.
+          </p>
+        )}
         {state.kind === 'error' && (
           <p className="search-miss">
             The lookup isn&rsquo;t responding.{' '}
@@ -129,11 +175,24 @@ export default function PressingLookup({ format, onPick, onManual }: PressingLoo
         )}
       </div>
 
-      {state.kind === 'choose' && (
+      {state.kind === 'choose' && state.list.length > 8 && (
+        <input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          placeholder="Narrow it down: US 1970, green…"
+          aria-label="Narrow down the pressings"
+          autoComplete="off"
+        />
+      )}
+      {state.kind === 'choose' && shown.length === 0 && (
+        <p className="muted small">None of the {state.list.length} match that.</p>
+      )}
+      {shown.length > 0 && (
         <ul className="album-results pressing-results">
-          {state.list.map((p) => (
-            <li key={p.releaseId ?? p.title}>
-              <button type="button" onClick={() => pick(p)}>
+          {shown.map((p) => (
+            <li key={p.discogsId ?? p.releaseId ?? p.title}>
+              <button type="button" onClick={() => void pick(p)}>
                 <Sleeve artist={p.artist} title={p.title} coverUrl={p.coverUrl} size="sm" />
                 <span className="list-main">
                   <span className="list-title">{p.title}</span>
@@ -145,6 +204,8 @@ export default function PressingLookup({ format, onPick, onManual }: PressingLoo
           ))}
         </ul>
       )}
+
+      {shown.some((p) => p.discogsId) && <DiscogsCredit />}
 
       {scanning && (
         <BarcodeScanner

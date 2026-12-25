@@ -78,7 +78,7 @@ const unquote = (s: string) => {
 }
 
 /** Discogs marks name variants with * and same-name artists with (2), (12)… */
-const cleanArtist = (s: string) =>
+export const cleanArtist = (s: string) =>
   unquote(s.replace(/[–—-]\s*$/, ''))
     .replace(/\*+/g, '')
     .replace(/\s*\(\d+\)/g, '')

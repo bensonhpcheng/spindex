@@ -64,12 +64,19 @@ export default function RecordEditor() {
         onCancel={() => navigate(-1)}
         onSubmit={(input, pressing) => {
           // ADR-054: label and catalog number, in the shape the sheet import uses.
-          const extras = { label: pressing?.label, catalogNo: pressing?.catalogNo }
+          const extras = {
+            label: pressing?.label,
+            catalogNo: pressing?.catalogNo,
+            discogsReleaseId: pressing?.discogsId ? String(pressing.discogsId) : null,
+            genres: pressing?.genres,
+          }
           // The scanned pressing's own tracklist first; then the album's, by name.
           const tracks = async () =>
+            (pressing?.tracks?.length ? pressing.tracks : null) ??
             (pressing?.releaseId
               ? await tracksForRelease(pressing.releaseId).catch(() => null)
-              : null) ?? (await findTracklist(input.artist, input.title, input.format ?? 'vinyl'))
+              : null) ??
+            (await findTracklist(input.artist, input.title, input.format ?? 'vinyl'))
           if (existing) {
             // ADR-055: emptying the pressing year has to be said out loud, or it would stay.
             const cleared = existing.pressYear && !input.pressYear ? { pressYear: null } : {}

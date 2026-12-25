@@ -2736,3 +2736,21 @@ body.station main {
   font-weight: 400;
   white-space: nowrap;
 }
+
+/* ── Discogs (ADR-056) ─────────────────────────────────────────────────── */
+
+.discogs-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.discogs-form input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.discogs-credit {
+  margin: 0;
+}

@@ -6,6 +6,7 @@ import { addMember, deleteMember, recolorMember, renameMember } from '../lib/acc
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 import SharingCard from '../components/SharingCard'
 import DeviceCheck from '../components/DeviceCheck'
+import DiscogsCard from '../components/DiscogsCard'
 import { TemplateDownload } from './Import'
 
 export default function Members() {
@@ -104,6 +105,8 @@ export default function Members() {
           </>
         )}
       </div>
+
+      <DiscogsCard />
 
       <DeviceCheck />
 

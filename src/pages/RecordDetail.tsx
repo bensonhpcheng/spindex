@@ -1,6 +1,8 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
+import { discogsUrl } from '../lib/discogs'
+import DiscogsCredit from '../components/DiscogsCredit'
 import { EDITION_LABELS, FORMAT_LABELS, pressingYearLabel } from '../lib/records'
 import { timesLabel } from '../lib/spins'
 import { deleteRecord, useRecords } from '../lib/recordsStore'
@@ -132,6 +134,7 @@ export default function RecordDetail() {
           </dl>
 
           {record.label && <p className="detail-label">{record.label}</p>}
+          {record.discogsReleaseId && <DiscogsCredit href={discogsUrl(record.discogsReleaseId)} />}
           {record.notes && <p className="notes">{record.notes}</p>}
 
           <div className="detail-actions">

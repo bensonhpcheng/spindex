@@ -199,11 +199,13 @@ export function buildNewRecord(input: RecordInput, extras: ImportExtras = {}) {
  */
 export function buildRecordUpdate(
   input: RecordInput,
-  extras: Pick<ImportExtras, 'label' | 'catalogNo'> = {},
+  extras: Omit<ImportExtras, 'condition'> = {},
 ) {
   return {
     ...(extras.label ? { label: extras.label } : {}),
     ...(extras.catalogNo ? { catalogNo: extras.catalogNo } : {}),
+    ...(extras.discogsReleaseId ? { discogsReleaseId: extras.discogsReleaseId } : {}),
+    ...(extras.genres?.length ? { genres: extras.genres } : {}),
     artist: input.artist,
     title: input.title,
     year: input.year,

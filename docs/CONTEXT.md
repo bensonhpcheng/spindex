@@ -265,6 +265,13 @@ Architectural decision records and their rationale.
   - *Shown:* "Title (1972)" with "2016 pressing" on the record page, and only the original when they match. Sorting, decades and lists use `albumYear` (original, else pressing).
   - *Scan:* the pressing's date fills Pressing year; one more MusicBrainz request (release-group `first-release-date`) fills Original year, never over a year typed meanwhile. iTunes' date is taken as the original.
   - *Sheet:* template and importer gain "Pressing Year"; "Release Year" means the original.
+- **ADR-056 (Discogs, straight from the browser):** Owner request, 2026-12-25. Checked live: `api.discogs.com` allows calls from a web page but answers 401 without a token, single releases included. So each device connects with a free personal access token (Settings → Discogs). Replaces the Worker proxy of ADR-012/030 for metadata; prices are still not built.
+  - *Token:* `localStorage` only, sent only to Discogs in a header. Never in code, Firestore or a URL. It can act on the owner's Discogs account, which is why it is per device and never shared through the collection.
+  - *Order:* Discogs, then MusicBrainz and iTunes when there is no token, no match, or Discogs is busy. A refused token is named, with a link to reconnect. A failed search with nothing from the backups stays "try again".
+  - *Matching:* Discogs treats catalog numbers loosely (SD-35003 for SD 3-500), so results must equal the typed number once spaces and dashes are dropped. Over 8 results gets a filter box.
+  - *Picking one* reads the whole release: tracklist with per-track artists, colors into edition details, genres, large cover, `discogsReleaseId`. Original year is the master's year; a release with no master is its own original.
+  - *Links:* a Discogs release link or `[r123]` in the same box opens that exact pressing.
+  - *Credit (ADR-033):* "Data provided by Discogs" beside results, the filled form and the record page, plus the footer notice.
 
 ---
 

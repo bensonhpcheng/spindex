@@ -14,7 +14,7 @@ function setup(reply: () => Promise<Response>) {
       <PressingLookup format="vinyl" onPick={onPick} onManual={onManual} />
     </form>,
   )
-  const box = screen.getByLabelText('Catalog number or barcode')
+  const box = screen.getByLabelText('Catalog number, barcode or Discogs link')
   fireEvent.change(box, { target: { value: 'H 1' } })
   fireEvent.keyDown(box, { key: 'Enter' })
   return { onPick, onManual, onSubmit }

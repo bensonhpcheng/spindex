@@ -3,6 +3,8 @@ import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
 import PressingLookup from './PressingLookup'
 import { findCover, imageLoads } from '../lib/covers'
+import { discogsUrl, masterYear } from '../lib/discogs'
+import DiscogsCredit from './DiscogsCredit'
 import { originalYear, pressingLine } from '../lib/releaseLookup'
 import type { Pressing } from '../lib/releaseLookup'
 import { VARIOUS, isVarious } from '../lib/tracklist'
@@ -90,9 +92,16 @@ export default function RecordForm({
       coverUrl: isDataCover(v.coverUrl ?? '') ? v.coverUrl : '',
     }))
     // ADR-055: the album's first release, unless a year was typed meanwhile.
-    setYearLookup(Boolean(p.groupId))
-    if (p.groupId) {
-      void originalYear(p.groupId).then((found) => {
+    const lookup = p.year
+      ? null
+      : p.masterId
+        ? masterYear(p.masterId)
+        : p.groupId
+          ? originalYear(p.groupId)
+          : null
+    setYearLookup(Boolean(lookup))
+    if (lookup) {
+      void lookup.then((found) => {
         if (run !== latestPick.current) return
         setYearLookup(false)
         if (found) {
@@ -171,6 +180,9 @@ export default function RecordForm({
               {pressingLine(pressing) && (
                 <span className="pressing-line">{pressingLine(pressing)}</span>
               )}
+              {pressing.tracks?.length ? (
+                <span className="pressing-line">{pressing.tracks.length} tracks included</span>
+              ) : null}
             </span>
             <button
               type="button"
@@ -184,6 +196,7 @@ export default function RecordForm({
             </button>
           </p>
         )}
+        {pressing?.discogsId && <DiscogsCredit href={discogsUrl(pressing.discogsId)} />}
         <AlbumSearch
           onPick={(m) => {
             // Picked by name instead: the scanned label and tracklist no longer apply.

@@ -78,7 +78,9 @@ export default function App() {
       <footer>
         <small>
           Album search and covers from Apple Music and the Cover Art Archive (MusicBrainz). Spindex
-          is not affiliated with either.
+          is not affiliated with either. This application uses Discogs&rsquo; API but is not
+          affiliated with, sponsored or endorsed by Discogs. &lsquo;Discogs&rsquo; is a trademark of
+          Zink Media, LLC.
         </small>
       </footer>
     </div>

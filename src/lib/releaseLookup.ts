@@ -1,6 +1,7 @@
 import { upscaleArtwork } from './covers'
 import { MAX_VARIANT, detectEdition, editionFromRecord } from './records'
 import type { Edition, Format } from './records'
+import type { Track } from './tracklist'
 
 /**
  * ADR-054: from the numbers printed on a sleeve to the pressing itself, with no
@@ -28,11 +29,18 @@ export interface Pressing {
   catalogNo: string | null
   country: string | null
   coverUrl: string | null
+  /** Set when the match came from Discogs (ADR-056). */
+  discogsId?: number
+  /** Discogs' id for the album itself, across versions. */
+  masterId?: number | null
+  genres?: string[]
+  /** Present once the full Discogs release has been read. */
+  tracks?: Track[]
 }
 
 type Fetch = typeof fetch
 
-export type SleeveCode = { kind: 'barcode' | 'catalog'; value: string }
+export type SleeveCode = { kind: 'barcode' | 'catalog' | 'discogs'; value: string }
 
 /** True when the last digit agrees with the rest, so a misread is caught here. */
 export function validBarcode(digits: string): boolean {
@@ -42,10 +50,13 @@ export function validBarcode(digits: string): boolean {
   return (10 - (sum % 10)) % 10 === d[12]
 }
 
-/** What was typed or scanned: a barcode if its check digit works, else a catalog number. */
+/** A Discogs release link or [r123] code, a barcode if its check digit works, else a catalog number. */
 export function readCode(raw: string): SleeveCode | null {
   const text = raw.trim().replace(/\s+/g, ' ')
   if (!/[a-z0-9]/i.test(text)) return null
+  const link =
+    text.match(/discogs\.com\/(?:[a-z-]+\/)*release\/(\d+)/i) ?? text.match(/^\[r(\d+)\]$/i)
+  if (link) return { kind: 'discogs', value: link[1] }
   const digits = text.replace(/[\s-]/g, '')
   if (validBarcode(digits)) return { kind: 'barcode', value: digits }
   return { kind: 'catalog', value: text.slice(0, 100) }
@@ -57,7 +68,7 @@ export function barcodeForms(code: string): string[] {
   return code.startsWith('0') ? [code.slice(1), code] : [code]
 }
 
-const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+export const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
 interface MbHit {
   id: string
@@ -110,12 +121,20 @@ function toPressing(r: MbHit, wantedCatalogNo?: string): Pressing {
 }
 
 /** A search that hangs on weak signal should end in a message, not a spinner. */
-async function getJson<T>(url: string, f: Fetch): Promise<T> {
+export async function getJson<T>(
+  url: string,
+  f: Fetch,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), 12_000)
   try {
-    const res = await f(url, { headers: { Accept: 'application/json' }, signal: abort.signal })
-    if (!res.ok) throw new Error(`Lookup failed: ${res.status}`)
+    const res = await f(url, {
+      headers: { Accept: 'application/json', ...headers },
+      signal: abort.signal,
+    })
+    if (!res.ok)
+      throw Object.assign(new Error(`Lookup failed: ${res.status}`), { status: res.status })
     return (await res.json()) as T
   } finally {
     clearTimeout(timer)
@@ -182,7 +201,7 @@ async function itunesByBarcode(code: string, f: Fetch): Promise<Pressing[]> {
 }
 
 /** The format already chosen on the form comes first; otherwise the source's order stands. */
-function sortFor(list: Pressing[], format: Format): Pressing[] {
+export function sortFor(list: Pressing[], format: Format): Pressing[] {
   const rank = (p: Pressing) => (p.format === format ? 0 : p.format ? 1 : 2)
   return [...list].sort((a, b) => rank(a) - rank(b))
 }
@@ -197,6 +216,7 @@ export async function findPressings(
   format: Format = 'vinyl',
   f: Fetch = fetch,
 ): Promise<Pressing[]> {
+  if (code.kind === 'discogs') return []
   if (code.kind === 'catalog') {
     const clean = code.value.replace(/["\\]/g, ' ').trim()
     // Printed "SD 3-500", catalogued "SD3-500" or "SD 3500": ask for the usual spellings…
