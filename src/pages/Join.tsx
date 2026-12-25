@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { readInvite } from '../lib/accounts'
+import { useRecords } from '../lib/recordsStore'
 import {
   LEAVING_MS,
   googleProblem,
   googleUrl,
+  inAppBrowser,
   prefersRedirect,
   takeGoogleReturn,
 } from '../lib/googleRedirect'
@@ -15,6 +17,7 @@ import type { Invite } from '../lib/accounts'
 export default function Join() {
   const { accountId: target = '', code = '' } = useParams()
   const { user, accountId, joinWithInvite, error } = useAuth()
+  const { records } = useRecords()
   const navigate = useNavigate()
   const [invite, setInvite] = useState<Invite | null | 'loading'>('loading')
   const [state, setState] = useState<'idle' | 'joining' | 'invalid'>('idle')
@@ -26,7 +29,8 @@ export default function Join() {
   }, [user, target, code])
 
   async function join(idToken?: string) {
-    setState('joining')
+    // A pop-up may never answer, so only a trip that did come back holds the button.
+    if (idToken || !user?.isAnonymous) setState('joining')
     setProblem(null)
     const result = await joinWithInvite(target, code, idToken)
     if (result === 'joined') navigate('/', { replace: true })
@@ -98,6 +102,16 @@ export default function Join() {
             <li>You&rsquo;ll see and edit the same records, from your own devices.</li>
             <li>Your Spotify suggestions and turntable plays are your own.</li>
             <li>Sign in with your own Google account — it keeps you signed in.</li>
+            {records.length > 0 && (
+              <li>
+                <strong>
+                  You already have {records.length} {records.length === 1 ? 'record' : 'records'} on
+                  this device.
+                </strong>{' '}
+                Your own shelf is kept, but out of sight until you leave the shared one. To keep
+                using your own, don&rsquo;t join.
+              </li>
+            )}
           </ul>
           <button
             type="button"
@@ -107,7 +121,8 @@ export default function Join() {
           >
             {state === 'joining' ? 'Joining…' : 'Sign in with Google and join'}
           </button>
-          {prefersRedirect() && user?.isAnonymous && (
+          {inAppBrowser() && <p className="error">{googleProblem.inApp}</p>}
+          {prefersRedirect() && !inAppBrowser() && user?.isAnonymous && (
             <p className="muted small">
               Google opens on a full page, then brings you back here. Stuck there?{' '}
               <button type="button" className="linklike" onClick={() => void join()}>

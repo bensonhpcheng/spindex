@@ -30,7 +30,9 @@ export function useMembers(accountId: string | null): MembersState {
       (snap) => {
         setState({
           members: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Member),
-          loading: false,
+          // Every shelf has a label. None yet means a new one is still being set up,
+          // and a record saved now would have no owner.
+          loading: snap.empty,
           error: null,
         })
       },

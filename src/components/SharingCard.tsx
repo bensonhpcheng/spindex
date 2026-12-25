@@ -3,7 +3,8 @@ import { onSnapshot } from 'firebase/firestore'
 import { useAuth } from '../lib/AuthContext'
 import { INVITE_DAYS, accessRef, createInvite, inviteUrl, removeAccess } from '../lib/accounts'
 import { myMemberId } from '../lib/me'
-import { defaultMemberName } from '../lib/types'
+import { redirectUri } from '../lib/spotifyApi'
+import { personName } from '../lib/types'
 import type { Member } from '../lib/types'
 
 interface Access {
@@ -13,7 +14,7 @@ interface Access {
 }
 
 /**
- * ADR-048: share one shelf. The owner invites a label (e.g. "Alli") with a
+ * ADR-048: share one shelf. The owner invites a label (e.g. "Robin") with a
  * single-use link; that person signs in with their own Google account and
  * works in this collection from their own devices.
  */
@@ -81,12 +82,7 @@ export default function SharingCard({ members }: { members: Member[] }) {
     setBusy(member.id)
     setNote(null)
     try {
-      const code = await createInvite(
-        accountId!,
-        member.id,
-        member.name,
-        defaultMemberName(user!.displayName, user!.email),
-      )
+      const code = await createInvite(accountId!, member.id, member.name, personName(user!))
       setLink({ memberId: member.id, url: inviteUrl(accountId!, code) })
     } catch {
       setNote('Could not create the invite. Are the latest database rules published?')
@@ -99,6 +95,19 @@ export default function SharingCard({ members }: { members: Member[] }) {
     const text = `Join my record shelf on Spindex as ${name}`
     if (navigator.share) {
       await navigator.share({ title: 'Spindex', text, url }).catch(() => undefined)
+    } else {
+      await navigator.clipboard.writeText(url).catch(() => undefined)
+      setNote('Link copied.')
+    }
+  }
+
+  // Their own shelf, not this one: just the plain address.
+  async function shareApp() {
+    const url = redirectUri() + '?openExternalBrowser=1'
+    if (navigator.share) {
+      await navigator
+        .share({ title: 'Spindex', text: 'Keep track of your records with Spindex', url })
+        .catch(() => undefined)
     } else {
       await navigator.clipboard.writeText(url).catch(() => undefined)
       setNote('Link copied.')
@@ -187,6 +196,13 @@ export default function SharingCard({ members }: { members: Member[] }) {
           </ul>
         </>
       )}
+      <p className="muted small own-shelf">
+        An invite lets someone see, edit and delete everything here. For a friend with their own
+        records, share the app instead: they get a separate, private shelf.{' '}
+        <button type="button" className="linklike" onClick={() => void shareApp()}>
+          Share the app
+        </button>
+      </p>
       {note && <p className="muted small">{note}</p>}
     </div>
   )

@@ -18,7 +18,7 @@ import type { CollectionReference, DocumentData } from 'firebase/firestore'
 import type { User } from 'firebase/auth'
 import { db } from './firebase'
 import { reportSyncError } from './syncErrors'
-import { MEMBER_COLORS, defaultMemberName, nextMemberColor } from './types'
+import { MEMBER_COLORS, defaultMemberName, nextMemberColor, personName } from './types'
 import { matchKey } from './records'
 
 /**
@@ -67,7 +67,9 @@ export function inviteCode(
 export function inviteUrl(accountId: string, code: string, base = location.href): string {
   const url = new URL(base)
   url.hash = `#/join/${accountId}/${code}`
-  url.search = ''
+  // LINE opens links in its own browser, where Google refuses to sign anyone in.
+  // This is LINE's own switch for the real one; everything else ignores it.
+  url.search = '?openExternalBrowser=1'
   return url.toString()
 }
 
@@ -115,7 +117,7 @@ export async function joinAccount(user: User, accountId: string, code: string, i
   batch.set(doc(accessRef(accountId), user.uid), {
     inviteCode: code,
     memberId: invite.memberId,
-    name: defaultMemberName(user.displayName, user.email).slice(0, 60),
+    name: personName(user).slice(0, 60),
     joinedAt: serverTimestamp(),
   })
   batch.set(userRef(user.uid), { accountId, joinedAt: serverTimestamp() })
@@ -157,14 +159,12 @@ export async function ensureAccount(user: User): Promise<void> {
 
   const batch = writeBatch(db)
   batch.set(ref, {
-    name: user.isAnonymous
-      ? 'My collection'
-      : `${defaultMemberName(user.displayName, user.email)}'s collection`,
+    name: user.isAnonymous ? 'My collection' : `${personName(user)}'s collection`,
     createdAt: serverTimestamp(),
     ownerAuthUid: user.uid,
   })
   batch.set(doc(membersRef(accountId)), {
-    name: defaultMemberName(user.displayName, user.email),
+    name: personName(user),
     color: MEMBER_COLORS[0],
     authUid: null, // reserved for v2; never read in v1
     createdAt: serverTimestamp(),
@@ -178,8 +178,7 @@ export async function ensureAccount(user: User): Promise<void> {
  * already chose alone.
  */
 export async function renameDefaultMember(user: User): Promise<void> {
-  const name = user.displayName?.trim()
-  if (!name) return
+  const name = personName(user)
   const snap = await getDocs(
     query(
       membersRef(accountIdFor(user)),
@@ -187,7 +186,7 @@ export async function renameDefaultMember(user: User): Promise<void> {
       limit(1),
     ),
   )
-  if (!snap.empty) await updateDoc(snap.docs[0].ref, { name: defaultMemberName(name, null) })
+  if (!snap.empty) await updateDoc(snap.docs[0].ref, { name })
 }
 
 export async function addMember(

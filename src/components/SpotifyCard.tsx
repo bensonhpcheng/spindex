@@ -16,7 +16,7 @@ import SpotifyMark from './SpotifyMark'
 export default function SpotifyCard() {
   const { name, finishing, problem } = useSpotify()
   const [clientId, setClientId] = useState(spotifyClientId)
-  const [editing, setEditing] = useState(() => !isClientId(spotifyClientId()))
+  const [editing, setEditing] = useState(false)
   const [copied, setCopied] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,7 +76,8 @@ export default function SpotifyCard() {
         <>
           <p className="muted">
             Optional: see your saved Spotify albums and what you play lately, minus what you own,
-            without a new zip.
+            without a new zip. Spotify allows 5 people for this whole app, added by whoever runs it.
+            Everyone else can upload their Spotify data in Buy.
           </p>
           <form onSubmit={(e) => void connect(e)}>
             {setup && (
@@ -124,16 +125,18 @@ export default function SpotifyCard() {
               </>
             )}
             <div className="form-actions">
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={leaving || !clientId.trim()}
-              >
-                {leaving ? 'Opening Spotify…' : 'Connect Spotify'}
-              </button>
+              {(setup || isClientId(clientId)) && (
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={leaving || !clientId.trim()}
+                >
+                  {leaving ? 'Opening Spotify…' : 'Connect Spotify'}
+                </button>
+              )}
               {!setup && (
-                <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>
-                  Setup steps
+                <button type="button" className="btn" onClick={() => setEditing(true)}>
+                  Set it up
                 </button>
               )}
             </div>

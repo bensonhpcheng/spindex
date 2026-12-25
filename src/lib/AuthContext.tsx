@@ -29,6 +29,7 @@ import {
   resolveAccountId,
   snapshotLocalCollection,
 } from './accounts'
+import { disconnectDiscogs } from './discogs'
 import { disconnectSpotify } from './spotifyApi'
 import { copyWants, snapshotWants } from './wantsStore'
 
@@ -182,8 +183,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signOut() {
         setError(null)
         await fbSignOut(auth)
-        // One person's listening shouldn't greet the next one to sign in here.
+        // Personal logins shouldn't be left for the next one to sign in here.
         disconnectSpotify()
+        disconnectDiscogs()
       },
       async linkGoogle(idToken) {
         setError(null)
@@ -194,7 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const result = given
             ? await linkWithCredential(current, given)
             : await linkWithPopup(current, new GoogleAuthProvider())
-          await renameDefaultMember(result.user)
+          // The link is made; a label that keeps saying "Me" doesn't undo it.
+          await renameDefaultMember(result.user).catch(() => undefined)
           setUser(result.user)
           return 'linked'
         } catch (err) {

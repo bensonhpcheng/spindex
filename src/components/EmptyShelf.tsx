@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../lib/AuthContext'
 import Sleeve from './Sleeve'
 import Icon from './Icon'
 
 /** ADR-021: the first-run prompt asks for three records before anything else. */
 export default function EmptyShelf() {
+  const { user } = useAuth()
   return (
     <section className="empty">
       <div className="empty-stack" aria-hidden="true">
@@ -19,6 +21,11 @@ export default function EmptyShelf() {
       <Link to="/add" className="btn btn-primary btn-lg">
         <Icon name="plus" /> Add your first record
       </Link>
+      {user?.isAnonymous && (
+        <p className="empty-alt">
+          Already use Spindex on another device? <Link to="/members">Sync with Google</Link>
+        </p>
+      )}
       <p className="empty-alt">
         Already keep a list? <Link to="/import">Import your Google Sheet</Link>
       </p>

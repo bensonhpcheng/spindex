@@ -292,6 +292,12 @@ Architectural decision records and their rationale.
   - *Not `signInWithRedirect`:* Safari needs Firebase's helper page on the app's own domain, which GitHub Pages can't provide.
   - *Cost:* one console step (SETUP §2.6). The client ID is asked from Firebase at sign-in, so nothing is configured in the app.
   - *Settings:* "This account already has a shelf" is now a step in the card, not a browser dialog, and failures are shown there.
+- **ADR-061 (Ready to hand to friends and family):** Owner note, 2026-12-25: Spindex will be shared with friends and family. An audit ran the real app as two people on separate devices against the Auth and Firestore emulators, with the real rules.
+  - *Two ways to share:* the plain address gives someone their own private shelf; an invite gives them this one, with full edit and delete. Settings now says so and offers both.
+  - *Found and fixed:* saving a record before a new shelf had its first label did nothing, silently; invites and labels used part of the email address or "Me" instead of the Google name; a pop-up that never answered locked the sign-in button; a failed label rename reported a good link as failed; an empty shelf never mentioned that you could sign in to an existing one; joining didn't say your own records step out of sight.
+  - *Chat apps:* LINE, Facebook and Instagram open links in their own browser, where Google refuses sign-in. Shared links carry LINE's `openExternalBrowser=1`, and the sign-in screens say what to do elsewhere.
+  - *Signing out* also removes the Discogs token and the Spotify login from the device.
+  - *Spotify's 5-person limit* is for the whole app, so the card points everyone else to the zip upload and keeps the developer steps folded away.
 
 ---
 

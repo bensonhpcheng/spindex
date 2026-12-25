@@ -27,6 +27,10 @@ export function prefersRedirect(
   )
 }
 
+/** Chat and social apps open links in a browser of their own, where Google won't sign anyone in. */
+export const inAppBrowser = (ua = navigator.userAgent): boolean =>
+  /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|; wv\)/.test(ua)
+
 const random = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) =>
     b.toString(16).padStart(2, '0'),
@@ -136,5 +140,7 @@ export const googleProblem = {
   cancelled: 'Google sign-in was cancelled. You can try again any time.',
   failed:
     'Google sign-in didn’t come back properly. Please try again, staying in the same app until it finishes.',
+  inApp:
+    'Google won’t sign you in inside this app. Open this page in Safari or Chrome first (look for ••• or the share button).',
   start: 'Couldn’t reach Google. Check your connection and try again.',
 }

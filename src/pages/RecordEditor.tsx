@@ -22,7 +22,14 @@ export default function RecordEditor() {
   const { records, loading: recordsLoading } = useRecords()
   const { wants } = useWants(accountId)
 
-  if (!accountId || membersLoading || (id && recordsLoading)) return null
+  if (!accountId || (id && recordsLoading)) return null
+  if (membersLoading || members.length === 0) {
+    return (
+      <p className="muted" role="status">
+        Setting up your shelf… The first time needs a connection.
+      </p>
+    )
+  }
 
   const existing = id ? records.find((r) => r.id === id) : undefined
   if (id && !existing) {

@@ -65,6 +65,19 @@ export function validateMemberName(
   return { ok: true, name }
 }
 
+/**
+ * A silent account that is later linked to Google keeps an empty profile name;
+ * the real one is only on the Google part of it.
+ */
+export function personName(user: {
+  displayName: string | null
+  email: string | null
+  providerData?: readonly { displayName: string | null }[]
+}): string {
+  const linked = user.providerData?.find((p) => p.displayName?.trim())?.displayName ?? null
+  return defaultMemberName(user.displayName?.trim() || linked, user.email)
+}
+
 /** Falls back through the auth profile so the first member is never "Unnamed". */
 export function defaultMemberName(displayName: string | null, email: string | null): string {
   const fromDisplay = displayName?.trim()

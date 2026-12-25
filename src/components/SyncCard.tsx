@@ -4,13 +4,15 @@ import {
   LEAVING_MS,
   googleProblem,
   googleUrl,
+  inAppBrowser,
   prefersRedirect,
   takeGoogleReturn,
 } from '../lib/googleRedirect'
 
 type Step =
   | { kind: 'idle' }
-  | { kind: 'busy'; text: string }
+  /** `hold` while leaving for Google. A pop-up may never answer, so it doesn't hold the button. */
+  | { kind: 'busy'; text: string; hold?: boolean }
   /** That Google account already has a shelf: ask before switching to it. */
   | { kind: 'exists' }
   | { kind: 'done'; text: string }
@@ -23,7 +25,11 @@ export default function SyncCard() {
   const redirect = prefersRedirect()
 
   async function link(idToken?: string) {
-    setStep({ kind: 'busy', text: idToken ? 'Finishing up…' : 'Waiting for Google…' })
+    setStep({
+      kind: 'busy',
+      text: idToken ? 'Finishing up…' : 'Waiting for Google…',
+      hold: Boolean(idToken),
+    })
     const result = await linkGoogle(idToken)
     setStep(
       result === 'linked'
@@ -48,10 +54,13 @@ export default function SyncCard() {
 
   async function start() {
     if (!redirect) return link()
-    setStep({ kind: 'busy', text: 'Opening Google…' })
+    setStep({ kind: 'busy', text: 'Opening Google…', hold: true })
     try {
       window.location.assign(await googleUrl({ action: 'link' }))
-      setTimeout(() => setStep((s) => (s.kind === 'busy' ? { kind: 'idle' } : s)), LEAVING_MS)
+      setTimeout(
+        () => setStep((s) => (s.kind === 'busy' && s.hold ? { kind: 'idle' } : s)),
+        LEAVING_MS,
+      )
     } catch {
       setStep({ kind: 'problem', text: googleProblem.start })
     }
@@ -72,8 +81,6 @@ export default function SyncCard() {
           },
     )
   }
-
-  const busy = step.kind === 'busy'
 
   return (
     <div className="settings-card">
@@ -109,12 +116,13 @@ export default function SyncCard() {
           <button
             type="button"
             className="btn btn-primary"
-            disabled={busy && redirect}
+            disabled={step.kind === 'busy' && step.hold}
             onClick={() => void start()}
           >
             Sync with Google
           </button>
-          {redirect && (
+          {inAppBrowser() && <p className="field-error">{googleProblem.inApp}</p>}
+          {redirect && !inAppBrowser() && (
             <p className="muted small">
               Google opens on a full page, then brings you back here. Stuck there?{' '}
               <button type="button" className="linklike" onClick={() => void link()}>
@@ -133,7 +141,14 @@ export default function SyncCard() {
             On another device, open Spindex, go to Settings and choose Sync with Google with the
             same account.
           </p>
-          <button type="button" className="btn" onClick={() => void signOut()}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setStep({ kind: 'idle' })
+              void signOut()
+            }}
+          >
             Sign out of this device
           </button>
         </>

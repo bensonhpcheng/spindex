@@ -3,6 +3,7 @@ import {
   MAX_MEMBER_NAME_LENGTH,
   MEMBER_COLORS,
   defaultMemberName,
+  personName,
   nextMemberColor,
   validateMemberName,
 } from './types'
@@ -62,4 +63,11 @@ describe('defaultMemberName', () => {
   it('truncates to the length cap', () => {
     expect(defaultMemberName('y'.repeat(80), null)).toHaveLength(MAX_MEMBER_NAME_LENGTH)
   })
+})
+
+it('uses the Google name of a silent account that was linked later (ADR-061)', () => {
+  const linked = { displayName: null, email: 'sam.lee99@example.com' }
+  expect(personName({ ...linked, providerData: [{ displayName: 'Sam Lee' }] })).toBe('Sam Lee')
+  expect(personName(linked)).toBe('sam.lee99')
+  expect(personName({ displayName: null, email: null })).toBe('Me')
 })

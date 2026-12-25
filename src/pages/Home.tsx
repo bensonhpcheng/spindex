@@ -22,7 +22,13 @@ export default function Home() {
   const { members } = useMembers(accountId)
   const { wants } = useWants(accountId)
 
-  if (loading) return null
+  if (loading) {
+    return (
+      <p className="muted" role="status">
+        Loading your shelf…
+      </p>
+    )
+  }
   if (records.length === 0) return <EmptyShelf />
 
   const recent = sortRecords(records, 'added').slice(0, 10)

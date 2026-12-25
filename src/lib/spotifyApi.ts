@@ -56,7 +56,7 @@ export class SpotifyError extends Error {
 export const spotifyMessage: Record<SpotifyProblem, string> = {
   expired: 'Your Spotify login ran out. Connect again in Settings.',
   denied:
-    'Spotify said no for this account. In your Spotify app, open User Management and add its email. The app owner also needs Premium.',
+    'Spotify said no for this account. Whoever runs this Spindex has to add its email under User Management in their Spotify app, and needs Premium.',
   setup:
     'Spotify didn’t recognize the app. Check the Client ID and that the redirect address matches exactly.',
   cancelled: 'Spotify wasn’t connected. You can try again any time.',

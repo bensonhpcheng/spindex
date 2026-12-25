@@ -24,6 +24,14 @@ it('sends iPhones and iPads on a full-page trip, not computers (ADR-060)', async
   expect(prefersRedirect({ userAgent: 'Windows NT 10.0', maxTouchPoints: 10 })).toBe(false)
 })
 
+it('spots chat apps, whose browsers Google refuses', async () => {
+  const { inAppBrowser } = await load()
+  const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
+  expect(inAppBrowser(phone + 'Safari Line/14.1.0')).toBe(true)
+  expect(inAppBrowser(phone + '[FBAN/FBIOS]')).toBe(true)
+  expect(inAppBrowser(phone + 'Version/18.0 Mobile/15E148 Safari/604.1')).toBe(false)
+})
+
 it('brings the answer back to the screen that asked, once', async () => {
   const g = await load()
   const q = new URL(await g.googleUrl({ action: 'join', path: '/join/acc/code' }, firebase))

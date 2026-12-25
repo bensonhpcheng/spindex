@@ -3493,3 +3493,11 @@ body.now-playing {
   margin: 0.75rem 0 0;
   font-weight: 650;
 }
+
+.join .steps {
+  margin-bottom: 1.25rem;
+}
+
+.own-shelf {
+  margin-top: 0.9rem;
+}
