@@ -146,11 +146,13 @@ export const RESERVED_FIELDS = [
  * by the caller (serverTimestamp) to keep this function pure and testable.
  */
 /**
- * Extra fields only the sheet import supplies (ADR-040). Manual entry never
- * sets them, so for manual records every reserved field stays null.
+ * Extra fields only the sheet import (ADR-040) and a scanned or looked-up
+ * pressing (ADR-054) supply. Typed entries never set them, so for those every
+ * reserved field stays null.
  */
 export interface ImportExtras {
   label?: string | null
+  catalogNo?: string | null
   condition?: Grade | null
   genres?: string[] | null
   discogsReleaseId?: string | null
@@ -177,16 +179,24 @@ export function buildNewRecord(input: RecordInput, extras: ImportExtras = {}) {
     conditionSleeve: null,
     userPhotoUrls: null,
     label: extras.label ?? null,
-    catalogNo: null,
+    catalogNo: extras.catalogNo ?? null,
     matrix: null,
     genres: extras.genres ?? null,
     styles: null,
   }
 }
 
-/** The only fields an edit may touch. Reserved fields are never written. */
-export function buildRecordUpdate(input: RecordInput) {
+/**
+ * The only fields an edit may touch. Reserved fields are never written, except
+ * the label and catalog number when this edit looked the pressing up (ADR-054).
+ */
+export function buildRecordUpdate(
+  input: RecordInput,
+  extras: Pick<ImportExtras, 'label' | 'catalogNo'> = {},
+) {
   return {
+    ...(extras.label ? { label: extras.label } : {}),
+    ...(extras.catalogNo ? { catalogNo: extras.catalogNo } : {}),
     artist: input.artist,
     title: input.title,
     year: input.year,

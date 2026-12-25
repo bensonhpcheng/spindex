@@ -340,6 +340,18 @@ const sameAlbum = (a: string, b: string) => {
   return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `)
 }
 
+/** The tracklist of one exact pressing (ADR-054: the one that was scanned). */
+export async function tracksForRelease(id: string, f: Fetch = fetch): Promise<Track[] | null> {
+  const res = await f(
+    `https://musicbrainz.org/ws/2/release/${encodeURIComponent(id)}?` +
+      new URLSearchParams({ inc: 'recordings artist-credits', fmt: 'json' }),
+    { headers: { Accept: 'application/json' } },
+  )
+  if (!res.ok) throw new Error(`MusicBrainz lookup failed: ${res.status}`)
+  const tracks = tracksFromMusicBrainz((await res.json()) as MbRelease)
+  return tracks.length ? tracks : null
+}
+
 export async function fromMusicBrainz(
   artist: string,
   title: string,
@@ -360,14 +372,7 @@ export async function fromMusicBrainz(
   const hit = found.find((r) => (r.score ?? 100) >= 80 && sameAlbum(r.title, title))
   if (!hit) return null
   await wait(1100) // MusicBrainz asks for at most one request a second
-  const res = await f(
-    `https://musicbrainz.org/ws/2/release/${hit.id}?` +
-      new URLSearchParams({ inc: 'recordings artist-credits', fmt: 'json' }),
-    { headers: { Accept: 'application/json' } },
-  )
-  if (!res.ok) throw new Error(`MusicBrainz lookup failed: ${res.status}`)
-  const tracks = tracksFromMusicBrainz((await res.json()) as MbRelease)
-  return tracks.length ? tracks : null
+  return tracksForRelease(hit.id, f)
 }
 
 interface ItunesItem {

@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { addRecord, setCover, setTracks, updateRecord, useRecords } from '../lib/recordsStore'
-import { findTracklist } from '../lib/tracklist'
+import { findTracklist, tracksForRelease } from '../lib/tracklist'
 import { lookupRecordCover } from '../lib/coverLookup'
 import { myMemberId } from '../lib/me'
 import { detectEdition, hasRealCover, isDataCover } from '../lib/records'
@@ -61,9 +61,22 @@ export default function RecordEditor() {
           variant: existing?.variant ?? '',
         }}
         onCancel={() => navigate(-1)}
-        onSubmit={(input) => {
+        onSubmit={(input, pressing) => {
+          // ADR-054: label and catalog number, in the shape the sheet import uses.
+          const extras = { label: pressing?.label, catalogNo: pressing?.catalogNo }
+          // The scanned pressing's own tracklist first; then the album's, by name.
+          const tracks = async () =>
+            (pressing?.releaseId
+              ? await tracksForRelease(pressing.releaseId).catch(() => null)
+              : null) ?? (await findTracklist(input.artist, input.title, input.format ?? 'vinyl'))
           if (existing) {
-            updateRecord(accountId, existing.id, input)
+            updateRecord(accountId, existing.id, input, extras)
+            if (pressing && !existing.tracks?.length) {
+              const id = existing.id
+              void tracks()
+                .then((found) => found && setTracks(accountId, id, found))
+                .catch(() => undefined)
+            }
             // ADR-051: a new edition or new details can mean a different cover. Your photo
             // and generated art chosen on purpose are never replaced; neither is a cover
             // picked in this edit.
@@ -82,15 +95,15 @@ export default function RecordEditor() {
             }
             navigate(`/record/${existing.id}`, { replace: true })
           } else {
-            const newId = addRecord(accountId, input)
+            const newId = addRecord(accountId, input, extras)
             // No cover chosen: look one up in the background and fill it in if found.
             if (!input.coverUrl) {
               // ADR-050: the shared, cached lookup, so a Buy next album keeps the cover you saw.
               void lookupRecordCover(input).then((url) => url && setCover(accountId, newId, url))
             }
             // ADR-047: and its tracklist, so a compilation is searchable by every artist on it.
-            void findTracklist(input.artist, input.title, input.format ?? 'vinyl')
-              .then((tracks) => tracks && setTracks(accountId, newId, tracks))
+            void tracks()
+              .then((found) => found && setTracks(accountId, newId, found))
               .catch(() => undefined)
             navigate(`/record/${newId}`, { replace: true })
           }

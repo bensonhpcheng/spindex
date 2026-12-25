@@ -1,0 +1,216 @@
+import { upscaleArtwork } from './covers'
+import { MAX_VARIANT, detectEdition, editionFromRecord } from './records'
+import type { Edition, Format } from './records'
+
+/**
+ * ADR-054: from the numbers printed on a sleeve to the pressing itself, with no
+ * key and no login. MusicBrainz knows barcodes and catalog numbers; iTunes
+ * knows barcodes only, and is the backup.
+ */
+
+export interface Pressing {
+  /** MusicBrainz release id; null when the match came from iTunes. */
+  releaseId: string | null
+  artist: string
+  title: string
+  /** The year of this pressing, not of the first release. */
+  year: number | null
+  /** Null when the source doesn't say, or it is neither vinyl nor CD. */
+  format: Format | null
+  edition: Edition
+  variant: string | null
+  /** "Cotillion SD 3-500": the shape the sheet import stores too. */
+  label: string | null
+  catalogNo: string | null
+  country: string | null
+  coverUrl: string | null
+}
+
+type Fetch = typeof fetch
+
+export type SleeveCode = { kind: 'barcode' | 'catalog'; value: string }
+
+/** True when the last digit agrees with the rest, so a misread is caught here. */
+export function validBarcode(digits: string): boolean {
+  if (!/^(\d{12}|\d{13})$/.test(digits)) return false
+  const d = digits.padStart(13, '0').split('').map(Number)
+  const sum = d.slice(0, 12).reduce((t, n, i) => t + n * (i % 2 ? 3 : 1), 0)
+  return (10 - (sum % 10)) % 10 === d[12]
+}
+
+/** What was typed or scanned: a barcode if its check digit works, else a catalog number. */
+export function readCode(raw: string): SleeveCode | null {
+  const text = raw.trim().replace(/\s+/g, ' ')
+  if (!/[a-z0-9]/i.test(text)) return null
+  const digits = text.replace(/[\s-]/g, '')
+  if (validBarcode(digits)) return { kind: 'barcode', value: digits }
+  return { kind: 'catalog', value: text.slice(0, 100) }
+}
+
+/** The same barcode as printed in the US (12 digits) and elsewhere (13, with a leading 0). */
+export function barcodeForms(code: string): string[] {
+  if (code.length === 12) return [code, `0${code}`]
+  return code.startsWith('0') ? [code.slice(1), code] : [code]
+}
+
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+interface MbHit {
+  id: string
+  title: string
+  date?: string
+  country?: string
+  disambiguation?: string
+  'artist-credit'?: { name: string; joinphrase?: string }[]
+  'label-info'?: { 'catalog-number'?: string | null; label?: { name?: string } | null }[]
+  'release-group'?: { 'secondary-types'?: string[] }
+  media?: { format?: string | null }[]
+}
+
+function formatOf(media: MbHit['media']): Format | null {
+  const names = (media ?? []).map((m) => m.format ?? '')
+  if (names.some((n) => /vinyl|shellac/i.test(n))) return 'vinyl'
+  if (names.some((n) => /cd/i.test(n))) return 'cd'
+  return null
+}
+
+function toPressing(r: MbHit, wantedCatalogNo?: string): Pressing {
+  const infos = r['label-info'] ?? []
+  // A release can carry several numbers; show the one that was asked for.
+  const info =
+    infos.find(
+      (i) => wantedCatalogNo && bare(i['catalog-number'] ?? '') === bare(wantedCatalogNo),
+    ) ?? infos[0]
+  const catalogNo = info?.['catalog-number']?.trim() || null
+  const label = [info?.label?.name, catalogNo].filter(Boolean).join(' ').slice(0, 300) || null
+  const live = r['release-group']?.['secondary-types']?.includes('Live')
+  return {
+    releaseId: r.id,
+    artist: (r['artist-credit'] ?? [])
+      .map((c) => `${c.name}${c.joinphrase ?? ''}`)
+      .join('')
+      .trim(),
+    title: r.title,
+    year: Number(r.date?.slice(0, 4)) || null,
+    format: formatOf(r.media),
+    edition: live ? 'live' : editionFromRecord(r.title, r.disambiguation),
+    variant: r.disambiguation?.trim().slice(0, MAX_VARIANT) || null,
+    label,
+    catalogNo: catalogNo?.slice(0, 100) ?? null,
+    country: r.country ?? null,
+    // Not every pressing has a photo; Sleeve and the form both cope with a dead link.
+    coverUrl: `https://coverartarchive.org/release/${r.id}/front-500`,
+  }
+}
+
+/** A search that hangs on weak signal should end in a message, not a spinner. */
+async function getJson<T>(url: string, f: Fetch): Promise<T> {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), 12_000)
+  try {
+    const res = await f(url, { headers: { Accept: 'application/json' }, signal: abort.signal })
+    if (!res.ok) throw new Error(`Lookup failed: ${res.status}`)
+    return (await res.json()) as T
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function musicBrainz(query: string, f: Fetch): Promise<MbHit[]> {
+  const url =
+    'https://musicbrainz.org/ws/2/release/?' +
+    new URLSearchParams({ query, fmt: 'json', limit: '50' })
+  return (await getJson<{ releases?: MbHit[] }>(url, f)).releases ?? []
+}
+
+async function itunesByBarcode(code: string, f: Fetch): Promise<Pressing[]> {
+  const url = 'https://itunes.apple.com/lookup?' + new URLSearchParams({ upc: code })
+  const data = await getJson<{
+    results?: {
+      artistName?: string
+      collectionName?: string
+      releaseDate?: string
+      artworkUrl100?: string
+    }[]
+  }>(url, f)
+  return (data.results ?? [])
+    .filter((r) => r.artistName && r.collectionName)
+    .slice(0, 1)
+    .map((r) => ({
+      releaseId: null,
+      artist: r.artistName!,
+      title: r.collectionName!,
+      year: Number(r.releaseDate?.slice(0, 4)) || null,
+      format: null,
+      edition: detectEdition(r.collectionName!),
+      variant: null,
+      label: null,
+      catalogNo: null,
+      country: null,
+      coverUrl: r.artworkUrl100 ? upscaleArtwork(r.artworkUrl100) : null,
+    }))
+}
+
+/** The format already chosen on the form comes first; otherwise the source's order stands. */
+function sortFor(list: Pressing[], format: Format): Pressing[] {
+  const rank = (p: Pressing) => (p.format === format ? 0 : p.format ? 1 : 2)
+  return [...list].sort((a, b) => rank(a) - rank(b))
+}
+
+/**
+ * Every pressing that carries this number. An empty list means a source
+ * answered and has nothing; it throws when the search itself failed, so the
+ * screen can say "try again" instead of "not found" (the ADR-052 lesson).
+ */
+export async function findPressings(
+  code: SleeveCode,
+  format: Format = 'vinyl',
+  f: Fetch = fetch,
+): Promise<Pressing[]> {
+  if (code.kind === 'catalog') {
+    const clean = code.value.replace(/["\\]/g, ' ').trim()
+    // Printed "SD 3-500", catalogued "SD3-500" or "SD 3500": ask for the usual spellings…
+    const spellings = [
+      ...new Set([
+        clean,
+        clean.replace(/\s+/g, ''),
+        clean.replace(/[\s-]+/g, ''),
+        clean.replace(/[\s-]+/g, ' '),
+      ]),
+    ]
+    const hits = await musicBrainz(spellings.map((s) => `catno:"${s}"`).join(' OR '), f)
+    // …and keep only the ones that really are that number.
+    const exact = hits.filter((r) =>
+      (r['label-info'] ?? []).some((i) => bare(i['catalog-number'] ?? '') === bare(clean)),
+    )
+    return sortFor(
+      exact.map((r) => toPressing(r, clean)),
+      format,
+    )
+  }
+
+  let failed: unknown = null
+  try {
+    const query = barcodeForms(code.value)
+      .map((c) => `barcode:${c}`)
+      .join(' OR ')
+    const hits = await musicBrainz(query, f)
+    if (hits.length) {
+      return sortFor(
+        hits.map((r) => toPressing(r)),
+        format,
+      )
+    }
+  } catch (err) {
+    failed = err
+  }
+  const backup = await itunesByBarcode(code.value, f)
+  if (!backup.length && failed) throw failed
+  return backup
+}
+
+/** "Vinyl · US · 1970 · Cotillion SD 3-500": how one pressing differs from the next. */
+export function pressingLine(p: Pressing): string {
+  const format = p.format === 'vinyl' ? 'Vinyl' : p.format === 'cd' ? 'CD' : null
+  return [format, p.country, p.year, p.label, p.variant].filter(Boolean).join(' · ')
+}

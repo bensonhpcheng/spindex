@@ -39,10 +39,14 @@ function report(action: string) {
 }
 
 /** Returns the new record's ID synchronously so the UI can navigate to it. */
-export function addRecord(accountId: string, input: RecordInput): string {
+export function addRecord(
+  accountId: string,
+  input: RecordInput,
+  extras: ImportExtras = {},
+): string {
   const ref = doc(recordsRef(accountId))
   void setDoc(ref, {
-    ...buildNewRecord(input),
+    ...buildNewRecord(input, extras),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }).catch(report('save the record'))
@@ -71,9 +75,14 @@ export function importRecords(
   }
 }
 
-export function updateRecord(accountId: string, recordId: string, input: RecordInput): void {
+export function updateRecord(
+  accountId: string,
+  recordId: string,
+  input: RecordInput,
+  extras: ImportExtras = {},
+): void {
   void updateDoc(doc(recordsRef(accountId), recordId), {
-    ...buildRecordUpdate(input),
+    ...buildRecordUpdate(input, extras),
     updatedAt: serverTimestamp(),
   }).catch(report('update the record'))
 }

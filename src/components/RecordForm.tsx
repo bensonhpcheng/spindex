@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
-import { findCover } from '../lib/covers'
+import PressingLookup from './PressingLookup'
+import { findCover, imageLoads } from '../lib/covers'
+import { pressingLine } from '../lib/releaseLookup'
+import type { Pressing } from '../lib/releaseLookup'
 import { VARIOUS, isVarious } from '../lib/tracklist'
 import { isDataCover, photoToCover } from '../lib/coverImage'
 import {
@@ -25,7 +28,8 @@ interface RecordFormProps {
   /** The rest of the collection, for the "you already own this" warning (T-05). */
   others?: CollectionRecord[]
   submitLabel: string
-  onSubmit: (input: RecordInput) => void
+  /** `pressing` is set when a barcode or catalog number identified this copy (ADR-054). */
+  onSubmit: (input: RecordInput, pressing: Pressing | null) => void
   onCancel: () => void
 }
 
@@ -47,6 +51,39 @@ export default function RecordForm({
 
   const owner = members.find((m) => m.id === values.ownerMemberId)
   const dupes = findDuplicates(others, values.artist, values.title)
+
+  const [pressing, setPressing] = useState<Pressing | null>(null)
+  // What the last lookup wrote, so a second scan replaces it but never what was typed.
+  const filled = useRef<{ edition?: string; variant?: string }>({})
+  const latestPick = useRef(0)
+
+  async function usePressing(p: Pressing) {
+    const run = ++latestPick.current
+    const last = filled.current
+    filled.current = { edition: p.edition, variant: p.variant ?? '' }
+    setPressing(p)
+    setErrors({})
+    setCoverStatus(null)
+    setValues((v) => ({
+      ...v,
+      artist: p.artist,
+      title: p.title,
+      year: p.year ? String(p.year) : '',
+      format: p.format ?? v.format,
+      edition:
+        (v.edition ?? 'standard') === 'standard' || v.edition === last.edition
+          ? p.edition
+          : v.edition,
+      variant: !v.variant || v.variant === last.variant ? (p.variant ?? '') : v.variant,
+      // Your own photo stays; any other cover belonged to whatever was here before.
+      coverUrl: isDataCover(v.coverUrl ?? '') ? v.coverUrl : '',
+    }))
+    // This pressing's own photo, if there is one. Otherwise the cover stays empty
+    // and is searched for on save, like any other record (ADR-050).
+    if (p.coverUrl && (await imageLoads(p.coverUrl)) && run === latestPick.current) {
+      setValues((v) => (v.coverUrl ? v : { ...v, coverUrl: p.coverUrl! }))
+    }
+  }
 
   async function autoCover() {
     if (!values.artist.trim() || !values.title.trim()) {
@@ -82,7 +119,7 @@ export default function RecordForm({
     event.preventDefault()
     const result = validateRecord(values)
     if (!result.ok) return setErrors(result.errors)
-    onSubmit(result.input)
+    onSubmit(result.input, pressing)
   }
 
   return (
@@ -100,8 +137,29 @@ export default function RecordForm({
       </div>
 
       <div className="record-form-fields">
+        <PressingLookup
+          format={values.format ?? 'vinyl'}
+          onPick={(p) => void usePressing(p)}
+          onManual={() => document.getElementById('field-artist')?.focus()}
+        />
+        {pressing && (
+          <p className="pressing-found" role="status">
+            <span>
+              <strong>Filled in from this pressing.</strong> Check it, then save.
+              {pressingLine(pressing) && (
+                <span className="pressing-line">{pressingLine(pressing)}</span>
+              )}
+            </span>
+            <button type="button" className="linklike" onClick={() => setPressing(null)}>
+              Not this pressing
+            </button>
+          </p>
+        )}
         <AlbumSearch
-          onPick={(m) =>
+          onPick={(m) => {
+            // Picked by name instead: the scanned label and tracklist no longer apply.
+            latestPick.current++
+            setPressing(null)
             setValues((v) => ({
               ...v,
               artist: m.artist,
@@ -112,7 +170,7 @@ export default function RecordForm({
               edition:
                 (v.edition ?? 'standard') === 'standard' ? detectEdition(m.title) : v.edition,
             }))
-          }
+          }}
           onManual={(term) => {
             setValues((v) => (v.title || !term ? v : { ...v, title: term }))
             document.getElementById('field-artist')?.focus()
@@ -182,7 +240,8 @@ export default function RecordForm({
             value={values.artist}
             onChange={(e) => set('artist')(e.target.value)}
             autoComplete="off"
-            autoFocus
+            // With a mouse and keyboard only: on a phone it scrolls past the Scan button.
+            autoFocus={window.matchMedia?.('(pointer: fine)').matches}
             placeholder="Joni Mitchell"
             id="field-artist"
             disabled={isVarious(values.artist)}
