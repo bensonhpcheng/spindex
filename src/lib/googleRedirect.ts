@@ -13,7 +13,9 @@ import { redirectUri } from './spotifyApi'
 const PENDING = 'spindex.google.pending'
 const PENDING_MS = 15 * 60_000
 
-export type GoogleTrip = { action: 'link' | 'signin' } | { action: 'join'; path: string }
+export type GoogleTrip =
+  | { action: 'link' | 'welcome' | 'signin' }
+  | { action: 'join'; path: string }
 export type GoogleReturn =
   | { action: GoogleTrip['action']; idToken: string }
   | { action: GoogleTrip['action']; problem: 'cancelled' | 'failed' }
@@ -111,7 +113,11 @@ export function readGoogleReturn(): void {
   }
   localStorage.removeItem(PENDING)
   const page =
-    pending?.action === 'join' ? pending.path : pending?.action === 'signin' ? '/' : '/members'
+    pending?.action === 'join'
+      ? pending.path
+      : pending?.action === 'signin' || pending?.action === 'welcome'
+        ? '/'
+        : '/members'
   window.history.replaceState(null, '', `${window.location.pathname}#${page}`)
 
   const action = pending?.action ?? 'link'

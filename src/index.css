@@ -3501,3 +3501,103 @@ body.now-playing {
 .own-shelf {
   margin-top: 0.9rem;
 }
+
+/* ── Welcome (ADR-062): large type, one thing at a time ─────────────────── */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+.welcome h2 {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1.15;
+}
+
+.welcome p {
+  margin: 0;
+  color: var(--text);
+  font-size: inherit;
+}
+
+.welcome .eyebrow {
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.welcome > .btn {
+  width: 100%;
+  max-width: 22rem;
+  min-height: 3.5rem;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+.welcome .empty-stack {
+  width: 150px;
+  height: 150px;
+  margin: 0.5rem auto 1.5rem;
+}
+
+.welcome .field-error {
+  color: var(--danger, #b3261e);
+}
+
+.welcome-steps {
+  list-style: none;
+  counter-reset: welcome;
+  width: 100%;
+  margin: 0.5rem 0;
+  padding: 0;
+  text-align: left;
+}
+
+.welcome-steps li {
+  counter-increment: welcome;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.welcome-steps li::before {
+  content: counter(welcome);
+  flex: 0 0 2.4rem;
+  height: 2.4rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-weight: 700;
+}
+
+.welcome-steps svg {
+  vertical-align: -0.3em;
+}
+
+.welcome-steps small {
+  display: block;
+  font-size: 1rem;
+}
+
+.welcome details {
+  width: 100%;
+  font-size: 1.1rem;
+}
+
+.welcome details summary {
+  padding: 0.75rem;
+  cursor: pointer;
+}
+
+.welcome details p {
+  padding: 0.6rem;
+}

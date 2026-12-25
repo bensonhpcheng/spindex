@@ -21,6 +21,8 @@ const PATHS = {
   settings:
     'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
   close: 'M6 6l12 12M18 6 6 18',
+  share: 'M12 15V3M8 6.5 12 3l4 3.5M8 10H6v11h12V10h-2',
+  addsquare: 'M5 4h14v16H5zM12 8.5v7M8.5 12h7',
 } as const
 
 export type IconName = keyof typeof PATHS

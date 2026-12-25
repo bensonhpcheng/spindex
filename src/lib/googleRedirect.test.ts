@@ -70,6 +70,16 @@ it('notices an answer that arrives without a page load', async () => {
   expect(reload).toHaveBeenCalledOnce()
 })
 
+it('returns a newcomer to the welcome screen, not to Settings (ADR-062)', async () => {
+  const g = await load()
+  const q = new URL(await g.googleUrl({ action: 'welcome' }, firebase)).searchParams
+  comeBack({ state: q.get('state')!, id_token: tokenWith(q.get('nonce')!) })
+  g.readGoogleReturn()
+  expect(window.location.hash).toBe('#/')
+  expect(g.takeGoogleReturn('link')).toBeNull()
+  expect(g.takeGoogleReturn('welcome')).toHaveProperty('idToken')
+})
+
 it('says when it was cancelled, and leaves ordinary pages alone', async () => {
   const g = await load()
   const q = new URL(await g.googleUrl({ action: 'link' }, firebase)).searchParams

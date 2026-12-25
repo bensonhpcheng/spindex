@@ -298,6 +298,10 @@ Architectural decision records and their rationale.
   - *Chat apps:* LINE, Facebook and Instagram open links in their own browser, where Google refuses sign-in. Shared links carry LINE's `openExternalBrowser=1`, and the sign-in screens say what to do elsewhere.
   - *Signing out* also removes the Discogs token and the Spotify login from the device.
   - *Spotify's 5-person limit* is for the whole app, so the card points everyone else to the zip upload and keeps the developer steps folded away.
+- **ADR-062 (A welcome anyone can follow) — amends ADR-021:** Owner request, 2026-12-25: someone over 60 should be able to open the link, make an account and start their own shelf alone. The empty shelf is now a short sequence, one step on screen at a time, in large type: Home Screen (iPhone and iPad only), Google sign-in, first record.
+  - *Home Screen first:* on Apple devices the installed app has its own storage, so a Safari login would not carry over.
+  - *Sign-in is offered up front, never required:* "Skip for now" keeps ADR-042's no-sign-in start, and the backup reminder still appears at three records. Someone returning on a new device uses the same button and is offered their shelf.
+  - *Two big choices* for the first record, scan or search; everything else sits under "Other ways to start".
 
 ---
 

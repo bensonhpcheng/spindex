@@ -1,4 +1,4 @@
-import { createContext, createElement, useContext, useEffect, useState } from 'react'
+import { createContext, createElement, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Timestamp,
@@ -207,14 +207,19 @@ const RecordsContext = createContext<RecordsState | null>(null)
  */
 export function RecordsProvider({ children }: { children: ReactNode }) {
   const { accountId } = useAuth()
-  const [state, setState] = useState<RecordsState>({ records: [], loading: true, error: null })
+  const [state, setState] = useState<RecordsState & { of: string | null }>({
+    of: null,
+    records: [],
+    loading: true,
+    error: null,
+  })
 
   useEffect(() => {
     if (!accountId) {
-      setState({ records: [], loading: false, error: null })
+      setState({ of: null, records: [], loading: false, error: null })
       return
     }
-    setState({ records: [], loading: true, error: null })
+    setState({ of: accountId, records: [], loading: true, error: null })
     return onSnapshot(
       recordsRef(accountId),
       // Metadata changes too (no extra reads), so Settings can say whether this
@@ -223,6 +228,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
       // Pending writes report createdAt as null instead of a placeholder.
       (snap) =>
         setState({
+          of: accountId,
           records: snap.docs.map(
             (d) => ({ id: d.id, ...d.data({ serverTimestamps: 'none' }) }) as CollectionRecord,
           ),
@@ -231,11 +237,23 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
           fromCache: snap.metadata.fromCache,
           pending: snap.metadata.hasPendingWrites,
         }),
-      () => setState({ records: [], loading: false, error: 'Could not load your collection.' }),
+      () =>
+        setState({
+          of: accountId,
+          records: [],
+          loading: false,
+          error: 'Could not load your collection.',
+        }),
     )
   }, [accountId])
 
-  return createElement(RecordsContext.Provider, { value: state }, children)
+  // The render in which the shelf changes still holds the last one's answer. Passing it on
+  // flashed "empty" at people, and unmounted the welcome while Google's answer was in it.
+  const value = useMemo<RecordsState>(
+    () => (state.of === accountId ? state : { records: [], loading: true, error: null }),
+    [state, accountId],
+  )
+  return createElement(RecordsContext.Provider, { value }, children)
 }
 
 export function useRecords(): RecordsState {
