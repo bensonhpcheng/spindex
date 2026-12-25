@@ -22,6 +22,18 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      // The published version, for Settings → "Check for update" to compare with.
+      // JSON is not in globPatterns below, so the offline copy never answers for it.
+      name: 'version-file',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ version }),
+        })
+      },
+    },
     // T-01B: installable PWA. The service worker precaches the whole app shell,
     // so the app opens with zero signal after the first visit. Data comes from
     // Firestore's own persistent cache (SPEC §4.2), not from the service worker.

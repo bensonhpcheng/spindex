@@ -281,6 +281,7 @@ Architectural decision records and their rationale.
   - *Prices (ADR-028, 029):* `lowest_price` and `num_for_sale`, in this browser only, six hours at most. Wantlist prices load by themselves, one at a time; suggestions only when tapped, because each costs two lookups.
   - *Year in vinyl:* counted from `plays`, one read per play, only when opened. "Added" means added to Spindex, not bought.
   - *Rules:* the wantlist's fields are now listed and size-capped. The older rules accept them too.
+- **ADR-058 (Check for update tells the truth):** The button said "latest version" after a few seconds, whatever was happening, and the collection code was mistaken for the version. The build now publishes `version.json` (never cached offline); the button compares it with this copy and says latest, newer, or couldn't check. In This device, "Collection" is now "Shelf ID", and both codes say what they are.
 
 ---
 

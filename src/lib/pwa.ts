@@ -29,9 +29,26 @@ export function startUpdates(): void {
   })
 }
 
-/** Settings → "Check for update": looks now; a newer version reloads the page by itself. */
-export async function checkForUpdate(): Promise<'checked' | 'unsupported'> {
-  if (!registration) return 'unsupported'
-  await registration.update().catch(() => undefined)
-  return 'checked'
+/**
+ * Settings → "Check for update": compares this copy with the published one.
+ * When they differ, the update starts here and the page reloads itself into it.
+ */
+export async function checkForUpdate(
+  f: typeof fetch = fetch,
+  mine = APP_VERSION,
+): Promise<{ kind: 'latest' | 'unknown' } | { kind: 'newer'; version: string }> {
+  try {
+    const res = await f(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!res.ok) return { kind: 'unknown' }
+    const { version } = (await res.json()) as { version?: unknown }
+    if (typeof version !== 'string' || !version) return { kind: 'unknown' }
+    if (version === mine) return { kind: 'latest' }
+    void registration?.update().catch(() => undefined)
+    return { kind: 'newer', version }
+  } catch {
+    return { kind: 'unknown' }
+  }
 }

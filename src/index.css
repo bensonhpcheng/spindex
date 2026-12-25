@@ -3414,3 +3414,13 @@ body.now-playing {
     margin-left: auto;
   }
 }
+
+.device-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.settings-card .device-note {
+  margin: 0.75rem 0;
+}
