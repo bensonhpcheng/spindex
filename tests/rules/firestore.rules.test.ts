@@ -361,6 +361,31 @@ describe('tracklists (ADR-047)', () => {
     await assertFails(updateDoc(ref, { tracks: Array.from({ length: 151 }, () => track) }))
   })
 
+  it('stores a wantlist item, and refuses junk or a stranger (ADR-057)', async () => {
+    const want = {
+      artist: 'The Lanterns',
+      title: 'Night Garden',
+      year: 2016,
+      format: 'vinyl',
+      coverUrl: null,
+      label: 'Porch Light PL 003',
+      catalogNo: 'PL 003',
+      discogsReleaseId: '77',
+      discogsMasterId: null,
+      variant: 'Green',
+      addedBy: 'member-1',
+      createdAt: serverTimestamp(),
+    }
+    const at = (db: ReturnType<typeof aliceDb>, id: string) =>
+      doc(db, 'accounts', ALICE, 'wishlist', id)
+    await assertSucceeds(setDoc(at(aliceDb(), 'w2'), want))
+    await assertSucceeds(deleteDoc(at(aliceDb(), 'w2')))
+    await assertFails(setDoc(at(bobDb(), 'w3'), want))
+    await assertFails(setDoc(at(aliceDb(), 'w4'), { ...want, junk: 'x' }))
+    await assertFails(setDoc(at(aliceDb(), 'w5'), { ...want, title: '' }))
+    await assertFails(setDoc(at(aliceDb(), 'w6'), { ...want, coverUrl: 'x'.repeat(3000) }))
+  })
+
   it('stores a pressing year, and refuses one that is not a year (ADR-055)', async () => {
     const ref = doc(aliceDb(), 'accounts', ALICE, 'records', 'record-1')
     await assertSucceeds(updateDoc(ref, { year: 1972, pressYear: 2016 }))

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { Timestamp } from 'firebase/firestore'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
@@ -6,8 +7,12 @@ import { logPlay, undoPlay, useRecords } from '../lib/recordsStore'
 import { playTotals, recentRepeat, recentlyPlayed, spinRack } from '../lib/spins'
 import type { CollectionRecord } from '../lib/records'
 import { myMemberId } from '../lib/me'
+import { useListening } from '../lib/listeningStore'
+import { useWakeLock } from '../lib/useWakeLock'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
+import PickForMe from '../components/PickForMe'
+import Rediscover from '../components/Rediscover'
 
 type Toast =
   | {
@@ -20,29 +25,6 @@ type Toast =
   | { kind: 'repeat'; record: CollectionRecord; minutes: number }
 
 const UNDO_MS = 10_000
-
-/** Keep the iPad awake while this screen is open (iPadOS 16.4+; ignored elsewhere). */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: { release(): Promise<void> } | null = null
-    const nav = navigator as Navigator & {
-      wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> }
-    }
-    const request = () => {
-      if (document.visibilityState !== 'visible' || !nav.wakeLock) return
-      nav.wakeLock
-        .request('screen')
-        .then((l) => (lock = l))
-        .catch(() => undefined)
-    }
-    request()
-    document.addEventListener('visibilitychange', request)
-    return () => {
-      document.removeEventListener('visibilitychange', request)
-      void lock?.release().catch(() => undefined)
-    }
-  }, [])
-}
 
 /** Station mode hides the app's header and footer so the rack fills the screen. */
 function useStationMode(): [boolean, (on: boolean) => void] {
@@ -68,6 +50,7 @@ export default function Spin() {
   const { user, accountId } = useAuth()
   const { members } = useMembers(accountId)
   const { records, loading } = useRecords()
+  const { docs: listening } = useListening(accountId)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState<Toast | null>(null)
   const [memberId, setMemberIdState] = useState(() => localStorage.getItem('spindex.spinMember'))
@@ -83,6 +66,8 @@ export default function Spin() {
     localStorage.setItem('spindex.spinMember', id)
     setMemberIdState(id)
   }
+
+  const heard = listening.find((d) => d.memberId === listener?.id)
 
   const recent = useMemo(() => recentlyPlayed(records, 8), [records])
   const rack = useMemo(() => spinRack(records, query), [records, query])
@@ -134,7 +119,7 @@ export default function Spin() {
     <section className="spin">
       <div className="spin-head">
         <div>
-          <h2>Now spinning</h2>
+          <h2>What should we play?</h2>
           <p className="muted small">
             Tap what&rsquo;s on the turntable.{' '}
             {totals.plays > 0 &&
@@ -185,6 +170,8 @@ export default function Spin() {
 
       {records.length === 0 && <p className="muted">Add records to your collection first.</p>}
 
+      {!query && records.length > 1 && <PickForMe records={records} onPlay={(r) => play(r)} />}
+
       {!query && recent.length > 0 && (
         <>
           <h3 className="spin-section">Played recently</h3>
@@ -200,6 +187,8 @@ export default function Spin() {
           <ul className="spin-grid">{rack.map(tile)}</ul>
         </>
       )}
+
+      {!query && heard && <Rediscover data={heard} records={records} />}
 
       {toast && (
         <div className="spin-toast" role="status" aria-live="polite">
@@ -218,9 +207,12 @@ export default function Spin() {
                   {members.length > 1 && listener ? ` · ${listener.name}` : ''}
                 </span>
               </span>
-              <button type="button" className="btn btn-sm" onClick={undo}>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={undo}>
                 Undo
               </button>
+              <Link to={`/spin/${toast.record.id}`} className="btn btn-sm btn-primary">
+                Full screen
+              </Link>
             </>
           ) : (
             <>
@@ -231,9 +223,16 @@ export default function Spin() {
                   B?
                 </span>
               </span>
-              <button type="button" className="btn btn-sm" onClick={() => play(toast.record, true)}>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => play(toast.record, true)}
+              >
                 Log again
               </button>
+              <Link to={`/spin/${toast.record.id}`} className="btn btn-sm btn-primary">
+                Full screen
+              </Link>
             </>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/AuthContext'
 import Home from './pages/Home'
 import Collection from './pages/Collection'
@@ -11,14 +11,36 @@ import Covers from './pages/Covers'
 import BuyNext from './pages/BuyNext'
 import Spin from './pages/Spin'
 import Join from './pages/Join'
+import Add from './pages/Add'
+import Stack from './pages/Stack'
+import Stats from './pages/Stats'
+import Year from './pages/Year'
+import Store from './pages/Store'
+import NowPlaying from './pages/NowPlaying'
 import AutoCovers from './components/AutoCovers'
 import StatusBanner from './components/StatusBanner'
 import SyncNotice from './components/SyncNotice'
 import BackupNudge from './components/BackupNudge'
-import { Logo } from './components/Icon'
+import Icon, { Logo } from './components/Icon'
+import type { IconName } from './components/Icon'
+
+/** ADR-057: each tab answers one question. `on` also lights it for the pages beneath it. */
+const TABS: { to: string; label: string; icon: IconName; on: RegExp }[] = [
+  { to: '/', label: 'Home', icon: 'home', on: /^\/$/ },
+  {
+    to: '/collection',
+    label: 'Shelf',
+    icon: 'shelf',
+    on: /^\/(collection|stats|year|record\/(?!new$))/,
+  },
+  { to: '/add', label: 'Add', icon: 'plus', on: /^\/(add|import|record\/new$)/ },
+  { to: '/spin', label: 'Spin', icon: 'disc', on: /^\/spin/ },
+  { to: '/buy', label: 'Buy', icon: 'heart', on: /^\/(buy|store)/ },
+]
 
 export default function App() {
-  const { user, loading, signOut } = useAuth()
+  const { user, loading } = useAuth()
+  const { pathname } = useLocation()
 
   return (
     <div className="app">
@@ -28,22 +50,27 @@ export default function App() {
           Spindex
         </h1>
         {user && (
-          <nav className="nav">
-            <NavLink to="/" end>
-              Home
-            </NavLink>
-            <NavLink to="/collection">Collection</NavLink>
-            <NavLink to="/spin">Spin</NavLink>
-            <NavLink to="/buy">Buy next</NavLink>
-            <NavLink to="/members">Settings</NavLink>
-            {!user.isAnonymous && (
-              <button type="button" className="linklike nav-signout" onClick={() => void signOut()}>
-                Sign out
-              </button>
-            )}
-          </nav>
+          <NavLink to="/members" className="gear" aria-label="Settings" title="Settings">
+            <Icon name="settings" size={22} />
+          </NavLink>
         )}
       </header>
+      {/* ADR-057: outside the header, whose blur would otherwise pin a fixed bar to it. */}
+      {user && (
+        <nav className="tabs" aria-label="Main">
+          {TABS.map((t) => (
+            <Link
+              key={t.to}
+              to={t.to}
+              className={t.on.test(pathname) ? 'active' : undefined}
+              aria-current={t.on.test(pathname) ? 'page' : undefined}
+            >
+              <Icon name={t.icon} size={t.to === '/add' ? 26 : 22} />
+              <span>{t.label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {user && <StatusBanner />}
       {user && <SyncNotice />}
@@ -65,6 +92,12 @@ export default function App() {
               <Route path="/covers" element={<Covers />} />
               <Route path="/buy" element={<BuyNext />} />
               <Route path="/spin" element={<Spin />} />
+              <Route path="/spin/:id" element={<NowPlaying />} />
+              <Route path="/add" element={<Add />} />
+              <Route path="/add/stack" element={<Stack />} />
+              <Route path="/stats" element={<Stats />} />
+              <Route path="/year/:year" element={<Year />} />
+              <Route path="/store" element={<Store />} />
               <Route path="/join/:accountId/:code" element={<Join />} />
               <Route path="/listening" element={<Navigate to="/buy" replace />} />
               <Route path="/record/new" element={<RecordEditor />} />

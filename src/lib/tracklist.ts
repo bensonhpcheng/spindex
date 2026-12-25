@@ -33,9 +33,9 @@ export function duration(ms: number | null): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** "A1" → "Side A", "2-4" → "Disc 2", "5" → null. */
+/** "A1", "A2b" and "A2.1" → "Side A", "2-4" → "Disc 2", "5" → null. */
 export function groupLabel(pos: string): string | null {
-  const side = pos.match(/^([A-Z])\d*$/i)
+  const side = pos.match(/^([A-Z])(?:\d+(?:\.?[a-z\d]+)?)?$/i)
   if (side) return `Side ${side[1].toUpperCase()}`
   const disc = pos.match(/^(\d+)-\d+$/)
   if (disc) return `Disc ${disc[1]}`

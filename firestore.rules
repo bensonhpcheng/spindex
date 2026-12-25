@@ -97,9 +97,19 @@ service cloud.firestore {
           && optTime(d, 'createdAt');
     }
 
+    // ADR-057: the wantlist (wants.ts), the same limits as a record.
     function validWishlistItem(d) {
-      return d.size() <= 30
-          && optStr(d, 'artist', 200) && optStr(d, 'title', 200) && optStr(d, 'notes', 2000);
+      return d.keys().hasOnly([
+               'artist', 'title', 'year', 'format', 'coverUrl', 'label', 'catalogNo',
+               'discogsReleaseId', 'discogsMasterId', 'variant', 'addedBy', 'notes', 'createdAt'])
+          && str(d.artist, 200) && str(d.title, 200) && d.title.size() > 0
+          && (!('year' in d) || d.year == null || (d.year is int && d.year >= 1800 && d.year <= 2200))
+          && (!('format' in d) || d.format == null || d.format in ['vinyl', 'cd', 'cassette'])
+          && optStr(d, 'coverUrl', 2048) && optStr(d, 'label', 300)
+          && optStr(d, 'catalogNo', 100) && optStr(d, 'variant', 200)
+          && optStr(d, 'discogsReleaseId', 32) && optStr(d, 'discogsMasterId', 32)
+          && optStr(d, 'addedBy', 128) && optStr(d, 'notes', 2000)
+          && optTime(d, 'createdAt');
     }
 
     // T-19: one listening summary per member — totals only, size-capped

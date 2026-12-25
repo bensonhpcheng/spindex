@@ -28,7 +28,7 @@ export default function RecordDetail() {
         <h2>That record isn&rsquo;t on the shelf</h2>
         <p>It may have been deleted on another device.</p>
         <Link to="/collection" className="btn">
-          Back to collection
+          Back to the shelf
         </Link>
       </section>
     )
@@ -46,7 +46,7 @@ export default function RecordDetail() {
   return (
     <article className="detail">
       <Link to="/collection" className="back-link">
-        <Icon name="back" /> Collection
+        <Icon name="back" /> Shelf
       </Link>
 
       <div className="detail-layout">

@@ -137,38 +137,6 @@ main {
   font-size: 1.4rem;
 }
 
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.nav a {
-  text-decoration: none;
-  color: var(--muted);
-  padding: 0.4rem 0.8rem;
-  border-radius: 999px;
-  font-weight: 500;
-  transition:
-    color 0.15s,
-    background 0.15s;
-}
-
-.nav a:hover {
-  color: var(--text);
-}
-
-.nav a.active {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.nav-signout {
-  margin-left: 0.5rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
 footer {
   color: var(--muted);
   padding: 2rem 0;
@@ -2294,7 +2262,7 @@ a.icon-btn {
 .spin-toast {
   position: fixed;
   left: 50%;
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  bottom: calc(var(--tabs-h) + max(1rem, env(safe-area-inset-bottom)));
   z-index: 50;
   transform: translateX(-50%);
   display: flex;
@@ -2344,7 +2312,14 @@ a.icon-btn {
 /* Save errors (status-warn) stay visible even in station mode. */
 body.station .status-banner:not(.status-warn),
 body.station .topbar,
-body.station footer {
+body.station .tabs,
+body.station footer,
+body.store .topbar,
+body.store .tabs,
+body.store footer,
+body.now-playing .topbar,
+body.now-playing .tabs,
+body.now-playing footer {
   display: none;
 }
 
@@ -2753,4 +2728,689 @@ body.station main {
 
 .discogs-credit {
   margin: 0;
+}
+
+/* ── Tabs (ADR-057) ────────────────────────────────────────────────────── */
+
+:root {
+  --tabs-h: 4rem;
+}
+
+.tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  display: flex;
+  justify-content: space-around;
+  padding: 0.3rem max(0.4rem, env(safe-area-inset-left)) env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+}
+
+.tabs a {
+  flex: 1;
+  max-width: 7rem;
+  min-height: calc(var(--tabs-h) - 0.6rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabs a.active {
+  color: var(--text);
+}
+
+.tabs a.active svg {
+  color: var(--accent);
+}
+
+.app {
+  padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom));
+}
+
+body.station,
+body.store,
+body.now-playing {
+  --tabs-h: 0rem;
+}
+
+.gear {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.gear:hover,
+.gear.active {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+/* With room to spare, the tabs sit in the header instead of along the bottom. */
+@media (min-width: 900px) {
+  :root {
+    --tabs-h: 0rem;
+  }
+
+  .tabs {
+    inset: 0.9rem auto auto 50%;
+    transform: translateX(-50%);
+    gap: 0.25rem;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: none;
+  }
+
+  .tabs a {
+    flex-direction: row;
+    min-height: 2.75rem;
+    max-width: none;
+    padding: 0 1rem;
+    gap: 0.45rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+  }
+
+  .tabs a svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .tabs a.active {
+    background: var(--surface-2);
+  }
+}
+
+/* ── Do I own this? ────────────────────────────────────────────────────── */
+
+.own-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.own-row .hero-search {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.own-scan {
+  flex: 1 0 auto;
+}
+
+.scanned {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.scanned:hover {
+  background: none;
+}
+
+.own-label {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 600;
+}
+
+.own-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.9rem 0;
+}
+
+.store-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  text-underline-offset: 3px;
+}
+
+.today,
+.pick-card {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1rem;
+  margin: 1.25rem 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.today .sleeve-wrap,
+.pick-card .sleeve-wrap {
+  width: clamp(104px, 30vw, 160px);
+  flex-shrink: 0;
+}
+
+.today-text,
+.pick-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.today-text .eyebrow,
+.pick-text .eyebrow {
+  margin: 0;
+}
+
+.today-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.pick-text .own-actions {
+  margin: 0.5rem 0 0;
+}
+
+.pick-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+/* ── Add ───────────────────────────────────────────────────────────────── */
+
+.add-page,
+.stack-page,
+.store-page {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.add-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.add-way {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 9.5rem;
+  padding: 1rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+}
+
+.add-way:hover,
+.add-way[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.add-way svg {
+  color: var(--accent);
+}
+
+.add-way strong {
+  font-size: 1.1rem;
+}
+
+.add-way span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.add-way[aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+.add-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.add-link input {
+  flex: 1 1 14rem;
+}
+
+.add-more {
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.add-more li + li {
+  border-top: 1px solid var(--line);
+}
+
+.add-more svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.stack-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.stack-list,
+.want-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.stack-item,
+.want {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.stack-item + .stack-item,
+.want + .want {
+  border-top: 1px solid var(--line);
+}
+
+.stack-item input[type='checkbox'] {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.stack-item .list-main,
+.want-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.stack-item select {
+  margin-top: 0.35rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.stack-item .badge {
+  align-self: flex-start;
+  margin-top: 0.3rem;
+}
+
+.stack-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ── Wantlist and prices ───────────────────────────────────────────────── */
+
+.want-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.want-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.want-empty {
+  padding: 1rem 0;
+}
+
+.price {
+  font-size: 0.88rem;
+  text-underline-offset: 3px;
+}
+
+.price-ask {
+  align-self: flex-start;
+  color: var(--muted);
+}
+
+.heart.is-on {
+  color: var(--accent);
+}
+
+.heart.is-on svg {
+  fill: currentColor;
+}
+
+.buy-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+/* ── Store mode ────────────────────────────────────────────────────────── */
+
+.store-page {
+  font-size: 1.12rem;
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+.store-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.store-page .list-title,
+.store-page .rec-title {
+  font-size: 1.15rem;
+}
+
+.store-page .price {
+  font-size: 1.1rem;
+}
+
+.store-page .own-scan {
+  flex-basis: 100%;
+  min-height: 4rem;
+  font-size: 1.25rem;
+}
+
+/* ── Shelf filters and stats ───────────────────────────────────────────── */
+
+.shelf-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.filters select {
+  background: var(--bg);
+}
+
+.filters .check {
+  margin: 0;
+  min-height: 2.75rem;
+}
+
+.choose .field-label {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+.stat-link {
+  text-decoration: none;
+}
+
+.stat-name {
+  font-size: 1.35rem;
+}
+
+.bars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem 2.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.bars ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bars li > * {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr 2.2rem;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.1rem;
+  text-decoration: none;
+}
+
+.bars li > a:hover .bar-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bar-label {
+  overflow: hidden;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  height: 0.9rem;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+.bar-count {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-title {
+  margin: 0 0 0.75rem;
+  font-size: clamp(3.5rem, 16vw, 6rem);
+}
+
+.year-page .segmented {
+  margin-bottom: 1.25rem;
+}
+
+.segmented a:not(.btn) {
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.segmented a[aria-current='page'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.year-top {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 42vw), 1fr));
+  gap: 1.1rem 0.9rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+}
+
+.year-top li {
+  min-width: 0;
+}
+
+/* ── Settings groups ───────────────────────────────────────────────────── */
+
+.settings-title {
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+
+.settings-group {
+  margin: 1.75rem 0 0.75rem;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ── Now playing, full screen ──────────────────────────────────────────── */
+
+.np {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+  min-height: 100dvh;
+  padding: max(1rem, env(safe-area-inset-top)) 0 1.5rem;
+  align-content: center;
+}
+
+.np-close {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: 0;
+  z-index: 5;
+}
+
+.np-art {
+  width: min(100%, 52dvh);
+  margin: 0 auto;
+  padding-top: 2.5rem;
+}
+
+.np h2 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4.5vw, 3.4rem);
+}
+
+.np-artist {
+  margin: 0.25rem 0 1rem;
+  color: var(--muted);
+  font-size: 1.3rem;
+}
+
+.np-flip {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.np-flip.is-over {
+  padding: 0.9rem 1.2rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--radius);
+  font-size: 1.5rem;
+}
+
+.np-sides {
+  flex-wrap: wrap;
+  border-radius: 1.4rem;
+  margin-bottom: 1rem;
+}
+
+.np-tracks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.np-tracks li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 820px) and (orientation: landscape) {
+  .np {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 3rem;
+  }
+
+  .np-art {
+    width: min(100%, 80dvh);
+    padding-top: 0;
+  }
+}
+
+.np-tracks .track-main {
+  flex: 1;
+}
+
+.on-list {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.5rem 0;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+@media (min-width: 700px) {
+  .own-row .own-scan {
+    flex: 0 0 auto;
+    min-width: 9rem;
+  }
+}
+
+/* On a phone the buttons go under the text, so the title and price have room. */
+@media (max-width: 560px) {
+  .want {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .want-main {
+    flex: 1 1 calc(100% - 52px - 0.75rem);
+    max-width: calc(100% - 52px - 0.75rem);
+  }
+
+  .want .rec-actions {
+    margin-left: auto;
+  }
 }

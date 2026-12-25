@@ -71,8 +71,9 @@ export default function Members() {
 
   return (
     <section className="settings">
-      <h2>Settings</h2>
+      <h1 className="settings-title">Settings</h1>
 
+      <h2 className="settings-group">Account</h2>
       <div className="settings-card">
         <h3>Sync &amp; backup</h3>
         {user?.isAnonymous ? (
@@ -106,20 +107,7 @@ export default function Members() {
         )}
       </div>
 
-      <DiscogsCard />
-
-      <DeviceCheck />
-
       <SharingCard members={members} />
-
-      <div className="settings-card">
-        <h3>Spreadsheet</h3>
-        <p className="muted">Bring in a collection you keep in Excel or Google Sheets.</p>
-        <Link to="/import" className="btn">
-          Import from sheet
-        </Link>
-        <TemplateDownload ownerNames={members.map((m) => m.name)} />
-      </div>
 
       <h3>Owner labels</h3>
       <p className="muted">
@@ -194,6 +182,35 @@ export default function Members() {
           {message}
         </p>
       )}
+
+      <h2 className="settings-group">Connections</h2>
+      <DiscogsCard />
+      <div className="settings-card">
+        <h3>Spotify</h3>
+        <p className="muted">Your Spotify data export ranks the albums worth buying.</p>
+        <Link to="/buy" className="btn">
+          Upload or update it in Buy
+        </Link>
+      </div>
+
+      <h2 className="settings-group">Data</h2>
+      <div className="settings-card">
+        <h3>Spreadsheet</h3>
+        <p className="muted">Bring in a collection you keep in Excel or Google Sheets.</p>
+        <Link to="/import" className="btn">
+          Import from sheet
+        </Link>
+        <TemplateDownload ownerNames={members.map((m) => m.name)} />
+      </div>
+
+      <div className="settings-card">
+        <h3>Covers</h3>
+        <p className="muted">Check and replace the covers found for your records.</p>
+        <Link to="/covers" className="btn">
+          Review covers
+        </Link>
+      </div>
+      <DeviceCheck />
     </section>
   )
 }

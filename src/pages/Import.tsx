@@ -90,7 +90,7 @@ export default function Import() {
   return (
     <section className="import">
       <Link to="/collection" className="back-link">
-        <Icon name="back" /> Collection
+        <Icon name="back" /> Shelf
       </Link>
       <h2>Import from your sheet</h2>
 

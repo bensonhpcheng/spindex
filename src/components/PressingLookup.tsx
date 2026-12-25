@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DiscogsNeeded, DiscogsRejected, completePressing, searchPressings } from '../lib/discogs'
 import { pressingLine, readCode } from '../lib/releaseLookup'
@@ -15,6 +15,8 @@ interface PressingLookupProps {
   format: Format
   onPick: (pressing: Pressing) => void
   onManual: () => void
+  /** A number to look up straight away: from the Add screen or a scan elsewhere (ADR-057). */
+  initialCode?: string
 }
 
 type State =
@@ -30,10 +32,15 @@ type State =
  * match fills in the form; several are listed to choose from. Nothing is saved
  * until the form is.
  */
-export default function PressingLookup({ format, onPick, onManual }: PressingLookupProps) {
+export default function PressingLookup({
+  format,
+  onPick,
+  onManual,
+  initialCode = '',
+}: PressingLookupProps) {
   const online = useOnline()
   const [scanning, setScanning] = useState(false)
-  const [number, setNumber] = useState('')
+  const [number, setNumber] = useState(initialCode)
   const [state, setState] = useState<State>({ kind: 'idle' })
   const latest = useRef(0)
 
@@ -72,6 +79,12 @@ export default function PressingLookup({ format, onPick, onManual }: PressingLoo
       else setState({ kind: 'error', raw })
     }
   }
+
+  useEffect(() => {
+    if (initialCode) void lookUp(initialCode)
+    // Once, on arrival. A later search is the person's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const shown =

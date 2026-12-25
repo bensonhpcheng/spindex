@@ -9,13 +9,14 @@ import {
   FORMAT_LABELS,
   SORT_KEYS,
   SORT_LABELS,
-  collectionStats,
   filterByFormat,
   filterRecords,
   sortRecords,
 } from '../lib/records'
+import { decadeLabel, filterShelf, readFilter, shelfCounts, writeFilter } from '../lib/shelf'
+import type { ShelfFilter } from '../lib/shelf'
 import type { FormatFilter } from '../lib/records'
-import type { CollectionRecord, SortKey } from '../lib/records'
+import type { CollectionRecord, Edition, SortKey } from '../lib/records'
 import type { Member } from '../lib/types'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
@@ -61,11 +62,22 @@ export default function Collection() {
     setViewState(v)
     localStorage.setItem('spindex.view', v)
   }
-  const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true })
+  const setQuery = (q: string) => {
+    const next = new URLSearchParams(params)
+    if (q) next.set('q', q)
+    else next.delete('q')
+    setParams(next, { replace: true })
+  }
+  const filter = useMemo(() => readFilter(params), [params])
+  const active = Object.keys(filter).length
+  const [open, setOpen] = useState(false)
+  const setFilter = (f: ShelfFilter) => setParams(writeFilter(params, f), { replace: true })
+  const counts = useMemo(() => shelfCounts(records), [records])
 
   const visible = useMemo(
-    () => sortRecords(filterRecords(filterByFormat(records, format), query), sort),
-    [records, query, sort, format],
+    () =>
+      sortRecords(filterShelf(filterRecords(filterByFormat(records, format), query), filter), sort),
+    [records, query, sort, format, filter],
   )
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   // ADR-039: owner chips only mean something once there is more than one member.
@@ -79,7 +91,12 @@ export default function Collection() {
 
   return (
     <section className="collection">
-      <StatsBar records={records} memberById={memberById} />
+      <div className="shelf-summary">
+        <h2>
+          {records.length} {records.length === 1 ? 'record' : 'records'}
+        </h2>
+        <Link to="/stats">See stats →</Link>
+      </div>
 
       <div className="toolbar" role="search">
         <label className="search">
@@ -138,15 +155,88 @@ export default function Collection() {
           </button>
         </div>
 
-        <Link to="/import" className="btn btn-ghost toolbar-import">
-          Import
-        </Link>
-        <Link to="/record/new" className="btn btn-primary toolbar-add">
-          <Icon name="plus" /> <span>Add record</span>
-        </Link>
+        <button
+          type="button"
+          className="btn"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Icon name="filter" /> Filter{active > 0 ? ` · ${active}` : ''}
+        </button>
       </div>
 
-      {missingCovers > 0 && !query && (
+      {open && (
+        <div className="filters">
+          {members.length > 1 && (
+            <Choose
+              label="Owner"
+              value={filter.owner}
+              options={members.map((m) => [m.id, m.name])}
+              onChange={(owner) => setFilter({ ...filter, owner })}
+            />
+          )}
+          <Choose
+            label="Decade"
+            value={filter.decade?.toString()}
+            options={counts.decades
+              .filter((d) => d.count > 0)
+              .map((d) => [String(d.key), `${d.label} (${d.count})`])}
+            onChange={(d) => setFilter({ ...filter, decade: d ? Number(d) : undefined })}
+          />
+          {counts.genres.length > 0 && (
+            <Choose
+              label="Genre"
+              value={filter.genre}
+              options={counts.genres.map((g) => [g.key, `${g.label} (${g.count})`])}
+              onChange={(genre) => setFilter({ ...filter, genre })}
+            />
+          )}
+          <Choose
+            label="Edition"
+            value={filter.edition}
+            options={counts.editions.map((e) => [e.key, `${e.label} (${e.count})`])}
+            onChange={(e) => setFilter({ ...filter, edition: e as Edition | undefined })}
+          />
+          {(counts.colored > 0 || filter.colored) && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={filter.colored ?? false}
+                onChange={(e) => setFilter({ ...filter, colored: e.target.checked })}
+              />
+              Colored vinyl only
+            </label>
+          )}
+        </div>
+      )}
+
+      {active > 0 && (
+        <p className="result-count" aria-live="polite">
+          {visible.length} of {records.length}:{' '}
+          {[
+            filter.owner && (memberById.get(filter.owner)?.name ?? 'Unknown owner'),
+            filter.decade !== undefined && decadeLabel(filter.decade),
+            filter.genre,
+            filter.edition && EDITION_LABELS[filter.edition],
+            filter.colored && 'Colored',
+            format !== 'all' && FORMAT_LABELS[format],
+          ]
+            .filter(Boolean)
+            .join(' · ')}{' '}
+          <button
+            type="button"
+            className="linklike"
+            onClick={() => {
+              setFilter({})
+              setFormat('all')
+            }}
+          >
+            Clear filters
+          </button>
+        </p>
+      )}
+
+      {missingCovers > 0 && !query && !active && (
         <Link to="/covers" className="covers-nudge">
           <span>
             <strong>{missingCovers}</strong> {missingCovers === 1 ? 'record has' : 'records have'}{' '}
@@ -156,7 +246,7 @@ export default function Collection() {
         </Link>
       )}
 
-      {query && (
+      {query && !active && (
         <p className="result-count" aria-live="polite">
           {visible.length === 0
             ? `Nothing matches “${query}”. You don’t own it — yet.`
@@ -239,71 +329,31 @@ function ListItem({ record, owner }: { record: CollectionRecord; owner?: Member 
   )
 }
 
-function StatsBar({
-  records,
-  memberById,
+function Choose({
+  label,
+  value = '',
+  options,
+  onChange,
 }: {
-  records: CollectionRecord[]
-  memberById: Map<string, Member>
+  label: string
+  value?: string
+  options: [string, string][]
+  onChange: (value: string | undefined) => void
 }) {
-  const stats = collectionStats(records)
-  const span =
-    stats.earliestYear && stats.latestYear && stats.earliestYear !== stats.latestYear
-      ? `${stats.earliestYear}–${stats.latestYear}`
-      : (stats.earliestYear ?? '—')
-
   return (
-    <div className="stats">
-      <div className="stat">
-        <span className="stat-value">{stats.total}</span>
-        <span className="stat-label">{stats.total === 1 ? 'record' : 'records'}</span>
-      </div>
-      {stats.byFormat.length > 1 &&
-        stats.byFormat.map(({ format, count }) => (
-          <div className="stat" key={format}>
-            <span className="stat-value">{count}</span>
-            <span className="stat-label">{FORMAT_LABELS[format]}</span>
-          </div>
+    <label className="choose">
+      <span className="field-label">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value || undefined)}>
+        <option value="">Any</option>
+        {/* A filter from an old link that no longer matches anything still shows. */}
+        {value && !options.some(([v]) => v === value) && <option value={value}>{value}</option>}
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
         ))}
-      <div className="stat">
-        <span className="stat-value">{stats.artists}</span>
-        <span className="stat-label">{stats.artists === 1 ? 'artist' : 'artists'}</span>
-      </div>
-      <div className="stat">
-        <span className="stat-value">{span}</span>
-        <span className="stat-label">span</span>
-      </div>
-      {stats.topDecade !== null && (
-        <div className="stat">
-          <span className="stat-value">{`’${String(stats.topDecade).slice(2)}s`}</span>
-          <span className="stat-label">top decade</span>
-        </div>
-      )}
-
-      {memberById.size > 1 && (
-        <div className="stat stat-wide">
-          <div className="share-bar" role="img" aria-label="Records per member">
-            {stats.byMember.map(({ memberId, count }) => (
-              <span
-                key={memberId}
-                style={{
-                  flexGrow: count,
-                  background: memberById.get(memberId)?.color ?? 'var(--muted)',
-                }}
-                title={`${memberById.get(memberId)?.name ?? 'Unknown'}: ${count}`}
-              />
-            ))}
-          </div>
-          <span className="stat-label share-legend">
-            {stats.byMember.map(({ memberId, count }) => (
-              <span key={memberId}>
-                {memberById.get(memberId)?.name ?? 'Unknown'} {count}
-              </span>
-            ))}
-          </span>
-        </div>
-      )}
-    </div>
+      </select>
+    </label>
   )
 }
 

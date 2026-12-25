@@ -85,16 +85,17 @@ describe('App shell', () => {
     renderApp()
     expect(screen.getByRole('heading', { name: 'Sign in', level: 2 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Collection' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Shelf' })).not.toBeInTheDocument()
   })
 
   it('shows the app navigation when signed in', () => {
     authState.current.user = { uid: 'alice-uid', displayName: 'Alice' }
     renderApp()
     expect(screen.getByRole('heading', { name: 'Spindex', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Collection' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Shelf' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    // ADR-057: signing out lives in Settings, away from the tabs.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
   })
 
   it('does not flash the sign-in screen while auth is resolving', () => {

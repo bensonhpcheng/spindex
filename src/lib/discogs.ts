@@ -1,6 +1,6 @@
 import { MAX_VARIANT, editionFromRecord } from './records'
 import type { Format } from './records'
-import { bare, barcodeForms, findPressings, getJson, sortFor } from './releaseLookup'
+import { bare, barcodeForms, findPressings, getJson, originalYear, sortFor } from './releaseLookup'
 import type { Pressing, SleeveCode } from './releaseLookup'
 import { MAX_TRACKS, VARIOUS, cleanArtist } from './tracklist'
 import type { Track } from './tracklist'
@@ -145,11 +145,16 @@ function labelLine(name: string | undefined, catno: string | null): string | nul
   return parts.join(' ').slice(0, 300) || null
 }
 
+/** "The Lanterns (2) - Night Garden" → its two halves, artist tidied. */
+export function splitTitle(line: string): { artist: string; title: string } {
+  const cut = line.indexOf(' - ')
+  if (cut < 0) return { artist: '', title: line }
+  return { artist: artistLine([{ name: line.slice(0, cut) }]), title: line.slice(cut + 3) }
+}
+
 function fromHit(h: DgHit, wanted?: string): Pressing {
   // A search result has one line, "Artist - Title"; the full release has them apart.
-  const cut = h.title.indexOf(' - ')
-  const artist = cut < 0 ? '' : h.title.slice(0, cut)
-  const title = cut < 0 ? h.title : h.title.slice(cut + 3)
+  const { artist, title } = splitTitle(h.title)
   const all = numbers(h.catno)
   const found = (wanted && all.find((c) => bare(c) === bare(wanted))) || all[0]
   const catalogNo = found && !/^none$/i.test(found) ? found.slice(0, 100) : null
@@ -158,7 +163,7 @@ function fromHit(h: DgHit, wanted?: string): Pressing {
     groupId: null,
     discogsId: h.id,
     masterId: h.master_id || null,
-    artist: artistLine([{ name: artist }]),
+    artist,
     title,
     pressYear: Number(h.year) || null,
     year: null,
@@ -300,6 +305,20 @@ export async function completePressing(p: Pressing, f: Fetch = fetch): Promise<P
   } catch {
     return p
   }
+}
+
+/** One question to Discogs with this device's token. */
+export async function askDiscogs<T>(path: string, f: Fetch = fetch): Promise<T> {
+  const login = discogsLogin()
+  if (!login) throw new DiscogsNeeded()
+  return ask<T>(path, login.token, f)
+}
+
+/** The album's first release, from whichever source the match came from (ADR-055). */
+export async function firstYear(p: Pressing): Promise<number | null> {
+  if (p.year) return p.year
+  if (p.masterId) return masterYear(p.masterId)
+  return p.groupId ? originalYear(p.groupId) : null
 }
 
 /** The year on Discogs' "master": the album itself, across all its versions. */

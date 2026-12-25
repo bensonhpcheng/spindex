@@ -28,6 +28,7 @@ import {
   resolveAccountId,
   snapshotLocalCollection,
 } from './accounts'
+import { copyWants, snapshotWants } from './wantsStore'
 
 interface AuthState {
   user: User | null
@@ -196,13 +197,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!credential || !anon) return 'failed'
         try {
           const local = await snapshotLocalCollection(anon.uid)
+          const wishes = await snapshotWants(anon.uid).catch(() => [])
           const result = await signInWithCredential(auth, credential)
           pending.current = null
           await ensureAccount(result.user)
           // A Google user may work in a shared collection (ADR-048): copy into that one.
           const target = await resolveAccountId(result.user)
           setAccountId(target)
-          return await copyIntoAccount(target, local)
+          // Records first; a wantlist that can't be copied must not undo the switch.
+          const moved = await copyIntoAccount(target, local)
+          await copyWants(target, wishes).catch((err) =>
+            reportSyncError('Your wantlist from this device could not be copied.', err),
+          )
+          return moved
         } catch (err) {
           setError(readableAuthError(err))
           return 'failed'

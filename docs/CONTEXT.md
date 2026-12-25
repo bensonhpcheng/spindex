@@ -272,6 +272,15 @@ Architectural decision records and their rationale.
   - *Picking one* reads the whole release: tracklist with per-track artists, colors into edition details, genres, large cover, `discogsReleaseId`. Original year is the master's year; a release with no master is its own original.
   - *Links:* a Discogs release link or `[r123]` in the same box opens that exact pressing.
   - *Credit (ADR-033):* "Data provided by Discogs" beside results, the filled form and the record page, plus the footer notice.
+- **ADR-057 (Each tab answers one question):** Owner request, 2026-12-25: more distinct tabs, all fourteen brainstormed ideas together. Tabs: Home "Do I own this?", Shelf "What do we have?", Add "Put it on the shelf", Spin "What should we play?", Buy "What should I get next?". Bottom bar on phones and iPads, in the header from 900 px. Settings is an icon in the header, grouped Account / Connections / Data; signing out lives there.
+  - *Home:* search is still local and offline (T-05). Scanning asks Discogs/MusicBrainz, then checks the shelf: "this pressing" only when the number names a single one, otherwise "this album". Record of the day is picked by hashing the date with record ids, so every device agrees and nothing is stored. The Buy next teaser left Home.
+  - *Shelf:* filters live in the address; every bar on `/stats` links to the shelf filtered to it. "Colored" is read from edition details, vinyl only.
+  - *Add:* four ways into one form (`?mode=search|type`, `?code=`). `/add/stack` keeps scans in `sessionStorage`; leaving the page stops all work, so nothing is added twice. Albums already owned are left unticked.
+  - *Spin:* Pick for me (moods from genres, short side from track lengths, shown only when some record has the data), Rediscover moved from Buy, and `/spin/:id` full screen with a flip reminder. No reminder when any track on the side has no length.
+  - *Buy:* wantlist at `accounts/{id}/wishlist`, shared by the household. Buying an album clears the wish for it; a wish for one pressing waits for that pressing. `/store` is scan, prices and wantlist in large type.
+  - *Prices (ADR-028, 029):* `lowest_price` and `num_for_sale`, in this browser only, six hours at most. Wantlist prices load by themselves, one at a time; suggestions only when tapped, because each costs two lookups.
+  - *Year in vinyl:* counted from `plays`, one read per play, only when opened. "Added" means added to Spindex, not bought.
+  - *Rules:* the wantlist's fields are now listed and size-capped. The older rules accept them too.
 
 ---
 

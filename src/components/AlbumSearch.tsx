@@ -12,10 +12,12 @@ import { EDITION_LABELS, detectEdition } from '../lib/records'
 export default function AlbumSearch({
   onPick,
   onManual,
+  autoFocus = false,
 }: {
   onPick: (match: AlbumMatch) => void
   /** ADR-049: search came up empty (or the user prefers typing): move to the manual fields. */
   onManual: (term: string) => void
+  autoFocus?: boolean
 }) {
   const online = useOnline()
   const [term, setTerm] = useState('')
@@ -55,6 +57,7 @@ export default function AlbumSearch({
           placeholder="Search for the album to fill this in"
           aria-label="Search for an album"
           autoComplete="off"
+          autoFocus={autoFocus}
         />
       </label>
       {state === 'loading' && <p className="muted small">Searching…</p>}

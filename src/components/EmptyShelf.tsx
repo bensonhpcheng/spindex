@@ -16,7 +16,7 @@ export default function EmptyShelf() {
         Pull three off the shelf — the ones you&rsquo;d grab in a fire. Once they&rsquo;re in,
         Spindex can tell you what you own anywhere, even with one bar of signal.
       </p>
-      <Link to="/record/new" className="btn btn-primary btn-lg">
+      <Link to="/add" className="btn btn-primary btn-lg">
         <Icon name="plus" /> Add your first record
       </Link>
       <p className="empty-alt">

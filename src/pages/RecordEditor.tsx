@@ -6,6 +6,8 @@ import { findTracklist, tracksForRelease } from '../lib/tracklist'
 import { lookupRecordCover } from '../lib/coverLookup'
 import { myMemberId } from '../lib/me'
 import { detectEdition, hasRealCover, isDataCover } from '../lib/records'
+import { fulfilled } from '../lib/wants'
+import { removeWant, useWants } from '../lib/wantsStore'
 import RecordForm from '../components/RecordForm'
 import Icon from '../components/Icon'
 
@@ -18,6 +20,7 @@ export default function RecordEditor() {
   const { user, accountId } = useAuth()
   const { members, loading: membersLoading } = useMembers(accountId)
   const { records, loading: recordsLoading } = useRecords()
+  const { wants } = useWants(accountId)
 
   if (!accountId || membersLoading || (id && recordsLoading)) return null
 
@@ -27,7 +30,7 @@ export default function RecordEditor() {
       <section className="not-found">
         <h2>That record isn&rsquo;t on the shelf</h2>
         <Link to="/collection" className="btn">
-          Back to collection
+          Back to the shelf
         </Link>
       </section>
     )
@@ -36,19 +39,24 @@ export default function RecordEditor() {
   // T-03: owner defaults to the signed-in user's member. v1 members are labels
   // (authUid is reserved), and the first member is created from the auth
   // profile at sign-up (T-02), so it is the signed-in user's member.
+  const mode = params.get('mode')
   const defaultOwner = myMemberId(members, user?.uid, accountId) ?? ''
 
   return (
     <section className="editor">
-      <Link to={existing ? `/record/${existing.id}` : '/collection'} className="back-link">
-        <Icon name="back" /> {existing ? 'Back' : 'Collection'}
+      <Link to={existing ? `/record/${existing.id}` : '/add'} className="back-link">
+        <Icon name="back" /> {existing ? 'Back' : 'Other ways to add'}
       </Link>
       <h2>{existing ? 'Edit record' : 'Add a record'}</h2>
 
       <RecordForm
+        // Another number to look up is another record: start the form afresh.
+        key={id ?? params.toString()}
+        mode={mode === 'search' || mode === 'type' ? mode : undefined}
+        initialCode={params.get('code') ?? undefined}
         members={members}
         others={existing ? records.filter((r) => r.id !== existing.id) : records}
-        submitLabel={existing ? 'Save changes' : 'Add to collection'}
+        submitLabel={existing ? 'Save changes' : 'Add to shelf'}
         initial={{
           artist: existing?.artist ?? params.get('artist') ?? '',
           title: existing?.title ?? params.get('title') ?? '',
@@ -106,6 +114,8 @@ export default function RecordEditor() {
             navigate(`/record/${existing.id}`, { replace: true })
           } else {
             const newId = addRecord(accountId, input, extras)
+            // ADR-057: bought, so it comes off the wantlist.
+            for (const w of fulfilled(wants, { ...input, ...extras })) removeWant(accountId, w.id)
             // No cover chosen: look one up in the background and fill it in if found.
             if (!input.coverUrl) {
               // ADR-050: the shared, cached lookup, so a Buy next album keeps the cover you saw.

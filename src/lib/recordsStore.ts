@@ -5,11 +5,14 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   increment,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore'
 import { db } from './firebase'
@@ -17,6 +20,7 @@ import { recordsRef } from './accounts'
 import { buildNewRecord, buildRecordUpdate } from './records'
 import { reportSyncError } from './syncErrors'
 import { useAuth } from './AuthContext'
+import type { PlayDoc } from './spins'
 import type { CollectionRecord, ImportExtras, RecordInput } from './records'
 
 /*
@@ -113,6 +117,28 @@ export function logPlay(
   })
   void batch.commit().catch(report('log the play'))
   return { playId: playRef.id, previous: record.lastPlayedAt ?? null }
+}
+
+/** ADR-057: one year of the play log. One read per play, and only when the recap is opened. */
+export async function loadPlays(accountId: string, year: number): Promise<PlayDoc[]> {
+  const plays = collection(db, 'accounts', accountId, 'plays')
+  const from = where('playedAt', '>=', Timestamp.fromDate(new Date(year, 0, 1)))
+  // A play the cloud hasn't confirmed sorts after every date, so this year has no upper limit.
+  const snap = await getDocs(
+    year >= new Date().getFullYear()
+      ? query(plays, from)
+      : query(plays, from, where('playedAt', '<', Timestamp.fromDate(new Date(year + 1, 0, 1)))),
+  )
+  // Offline with nothing kept on this device is "can't tell", not "no plays".
+  if (snap.empty && snap.metadata.fromCache) throw new Error('No connection')
+  return snap.docs.map((d) => {
+    const v = d.data({ serverTimestamps: 'estimate' })
+    return {
+      recordId: String(v.recordId),
+      memberId: String(v.memberId),
+      at: (v.playedAt as Timestamp).toDate(),
+    }
+  })
 }
 
 /** Undo a play logged by mistake: remove it and restore the counter and the previous date. */

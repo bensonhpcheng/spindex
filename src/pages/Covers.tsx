@@ -74,7 +74,7 @@ export default function Covers() {
   return (
     <section className="covers">
       <Link to="/collection" className="back-link">
-        <Icon name="back" /> Collection
+        <Icon name="back" /> Shelf
       </Link>
       <h2>Find covers</h2>
 

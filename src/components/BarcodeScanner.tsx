@@ -5,6 +5,10 @@ import Icon from './Icon'
 interface BarcodeScannerProps {
   onCode: (digits: string) => void
   onClose: () => void
+  /** ADR-057: stay open and report each new barcode, for scanning a stack. */
+  keepOpen?: boolean
+  /** What to say about the last one, when staying open. */
+  status?: string | null
 }
 
 type Problem = 'denied' | 'no-camera' | 'reader'
@@ -17,7 +21,12 @@ const PROBLEMS: Record<Problem, string> = {
 }
 
 /** ADR-054: full-screen camera that closes itself on the first barcode it reads twice. */
-export default function BarcodeScanner({ onCode, onClose }: BarcodeScannerProps) {
+export default function BarcodeScanner({
+  onCode,
+  onClose,
+  keepOpen = false,
+  status = null,
+}: BarcodeScannerProps) {
   const video = useRef<HTMLVideoElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -51,11 +60,16 @@ export default function BarcodeScanner({ onCode, onClose }: BarcodeScannerProps)
       try {
         const { readFrame } = await import('../lib/barcodeReader')
         let last: string | null = null
+        let sent: string | null = null
         while (live) {
           const code = await readFrame(el)
           if (!live) return
           // The same number twice running: one blurred frame can't pick the wrong album.
-          if (code && code === last) return callbacks.current.onCode(code)
+          if (code && code === last && code !== sent) {
+            callbacks.current.onCode(code)
+            if (!keepOpen) return
+            sent = code
+          }
           if (code) last = code
           await new Promise((r) => setTimeout(r, 150))
         }
@@ -71,7 +85,7 @@ export default function BarcodeScanner({ onCode, onClose }: BarcodeScannerProps)
       stream?.getTracks().forEach((t) => t.stop())
       window.removeEventListener('keydown', onKey)
     }
-  }, [])
+  }, [keepOpen])
 
   async function onPhoto(file: File | undefined) {
     if (!file) return
@@ -79,7 +93,10 @@ export default function BarcodeScanner({ onCode, onClose }: BarcodeScannerProps)
     try {
       const { readPhoto } = await import('../lib/barcodeReader')
       const code = await readPhoto(file)
-      if (code) return onCode(code)
+      if (code) {
+        setNote(null)
+        return onCode(code)
+      }
       setNote('No barcode found in that photo. Try closer, straight on and in good light.')
     } catch {
       setNote('That photo could not be read. Try another, or type the number in.')
@@ -106,7 +123,7 @@ export default function BarcodeScanner({ onCode, onClose }: BarcodeScannerProps)
         <p role="status">
           {problem
             ? PROBLEMS[problem]
-            : 'Fit the barcode in the frame, about 15–20 cm (6–8 in) away.'}
+            : (status ?? 'Fit the barcode in the frame, about 15–20 cm (6–8 in) away.')}
         </p>
         {note && <p role="status">{note}</p>}
         <div className="scanner-actions">
@@ -122,7 +139,7 @@ export default function BarcodeScanner({ onCode, onClose }: BarcodeScannerProps)
             />
           </label>
           <button type="button" className="btn" onClick={onClose}>
-            <Icon name="close" /> Close
+            <Icon name="close" /> {keepOpen ? 'Done' : 'Close'}
           </button>
         </div>
       </div>

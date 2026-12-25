@@ -3,9 +3,9 @@ import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
 import PressingLookup from './PressingLookup'
 import { findCover, imageLoads } from '../lib/covers'
-import { discogsUrl, masterYear } from '../lib/discogs'
+import { discogsUrl, firstYear } from '../lib/discogs'
 import DiscogsCredit from './DiscogsCredit'
-import { originalYear, pressingLine } from '../lib/releaseLookup'
+import { pressingLine } from '../lib/releaseLookup'
 import type { Pressing } from '../lib/releaseLookup'
 import { VARIOUS, isVarious } from '../lib/tracklist'
 import { isDataCover, photoToCover } from '../lib/coverImage'
@@ -37,6 +37,10 @@ interface RecordFormProps {
   /** `pressing` is set when a barcode or catalog number identified this copy (ADR-054). */
   onSubmit: (input: RecordInput, pressing: Pressing | null) => void
   onCancel: () => void
+  /** ADR-057: which way in was chosen on the Add screen. Omitted shows every way. */
+  mode?: 'search' | 'type'
+  /** Looked up straight away. */
+  initialCode?: string
 }
 
 /** Add and edit share one form, with a live sleeve preview that updates as you type. */
@@ -47,6 +51,8 @@ export default function RecordForm({
   submitLabel,
   onSubmit,
   onCancel,
+  mode,
+  initialCode,
 }: RecordFormProps) {
   const [values, setValues] = useState(initial)
   const [coverStatus, setCoverStatus] = useState<string | null>(null)
@@ -92,13 +98,7 @@ export default function RecordForm({
       coverUrl: isDataCover(v.coverUrl ?? '') ? v.coverUrl : '',
     }))
     // ADR-055: the album's first release, unless a year was typed meanwhile.
-    const lookup = p.year
-      ? null
-      : p.masterId
-        ? masterYear(p.masterId)
-        : p.groupId
-          ? originalYear(p.groupId)
-          : null
+    const lookup = !p.year && (p.masterId || p.groupId) ? firstYear(p) : null
     setYearLookup(Boolean(lookup))
     if (lookup) {
       void lookup.then((found) => {
@@ -168,11 +168,14 @@ export default function RecordForm({
       </div>
 
       <div className="record-form-fields">
-        <PressingLookup
-          format={values.format ?? 'vinyl'}
-          onPick={(p) => void usePressing(p)}
-          onManual={() => document.getElementById('field-artist')?.focus()}
-        />
+        {!mode && (
+          <PressingLookup
+            format={values.format ?? 'vinyl'}
+            onPick={(p) => void usePressing(p)}
+            onManual={() => document.getElementById('field-artist')?.focus()}
+            initialCode={initialCode}
+          />
+        )}
         {pressing && (
           <p className="pressing-found" role="status">
             <span>
@@ -197,29 +200,32 @@ export default function RecordForm({
           </p>
         )}
         {pressing?.discogsId && <DiscogsCredit href={discogsUrl(pressing.discogsId)} />}
-        <AlbumSearch
-          onPick={(m) => {
-            // Picked by name instead: the scanned label and tracklist no longer apply.
-            latestPick.current++
-            setPressing(null)
-            setYearLookup(false)
-            setValues((v) => ({
-              ...v,
-              pressYear: pressing ? '' : v.pressYear,
-              artist: m.artist,
-              title: m.title,
-              year: m.year ? String(m.year) : v.year,
-              coverUrl: m.coverUrl,
-              // ADR-049: "Live at…" becomes a live album; a choice already made stays.
-              edition:
-                (v.edition ?? 'standard') === 'standard' ? detectEdition(m.title) : v.edition,
-            }))
-          }}
-          onManual={(term) => {
-            setValues((v) => (v.title || !term ? v : { ...v, title: term }))
-            document.getElementById('field-artist')?.focus()
-          }}
-        />
+        {mode !== 'type' && (
+          <AlbumSearch
+            autoFocus={mode === 'search'}
+            onPick={(m) => {
+              // Picked by name instead: the scanned label and tracklist no longer apply.
+              latestPick.current++
+              setPressing(null)
+              setYearLookup(false)
+              setValues((v) => ({
+                ...v,
+                pressYear: pressing ? '' : v.pressYear,
+                artist: m.artist,
+                title: m.title,
+                year: m.year ? String(m.year) : v.year,
+                coverUrl: m.coverUrl,
+                // ADR-049: "Live at…" becomes a live album; a choice already made stays.
+                edition:
+                  (v.edition ?? 'standard') === 'standard' ? detectEdition(m.title) : v.edition,
+              }))
+            }}
+            onManual={(term) => {
+              setValues((v) => (v.title || !term ? v : { ...v, title: term }))
+              document.getElementById('field-artist')?.focus()
+            }}
+          />
+        )}
         <div className="cover-picker">
           <span className="cover-picker-label">
             Cover:{' '}
@@ -285,7 +291,10 @@ export default function RecordForm({
             onChange={(e) => set('artist')(e.target.value)}
             autoComplete="off"
             // With a mouse and keyboard only: on a phone it scrolls past the Scan button.
-            autoFocus={window.matchMedia?.('(pointer: fine)').matches}
+            autoFocus={
+              mode === 'type' ||
+              (!mode && !initialCode && window.matchMedia?.('(pointer: fine)').matches)
+            }
             placeholder="Joni Mitchell"
             id="field-artist"
             disabled={isVarious(values.artist)}
