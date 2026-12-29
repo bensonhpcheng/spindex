@@ -27,7 +27,7 @@ export default function Stack() {
   const { user, accountId } = useAuth()
   const { members } = useMembers(accountId)
   const { records, loading } = useRecords()
-  const { wants, error: wantsError } = useWants(accountId)
+  const { wants } = useWants(accountId)
   const online = useOnline()
   const [items, setItems] = useState<StackItem[]>(loadStack)
   const [scanning, setScanning] = useState(false)
@@ -104,13 +104,6 @@ export default function Stack() {
   }, [loading])
 
   if (!accountId || loading) return null
-  if (wantsError) {
-    return (
-      <p className="error" role="alert">
-        {wantsError}
-      </p>
-    )
-  }
   const owner = ownerId ?? myMemberId(members, user?.uid, accountId) ?? ''
   const ready = items.filter((i) => i.state === 'found' && i.include)
   const waiting = items.filter((i) => i.state === 'waiting').length
