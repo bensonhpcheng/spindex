@@ -37,5 +37,8 @@ export function useSyncError(): string | null {
 /** Something on screen could not be read. Shown in its place, never as an empty list. */
 export function loadProblem(what: string, err: unknown): string {
   console.error(`Spindex: could not load ${what}`, err)
+  if ((err as { code?: string } | null)?.code === 'permission-denied') {
+    return `Couldn’t load your ${what}: the database refused it. Nothing has been deleted; its rules are likely out of date and need publishing again in the Firebase console.`
+  }
   return `Couldn’t load your ${what}. Nothing has been deleted; close and reopen Spindex to try again.`
 }
