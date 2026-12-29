@@ -31,6 +31,7 @@ import {
 } from './accounts'
 import { deleteAccount } from './deleteAccount'
 import { disconnectDiscogs } from './discogs'
+import { useServiceSync } from './services'
 import { disconnectSpotify } from './spotifyApi'
 import { copyWants, snapshotWants } from './wantsStore'
 
@@ -116,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A ref, not state: Settings calls switchToExisting right after linkGoogle,
   // inside the same closure, before any re-render.
   const pending = useRef<OAuthCredential | null>(null)
+  useServiceSync(user)
 
   useEffect(() => {
     // Firebase persists the session in IndexedDB by default, so auth state

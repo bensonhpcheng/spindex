@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { discogsLogin } from '../lib/discogs'
+import { useDiscogs } from '../lib/discogs'
 import { addByCodeUrl, addUrl } from '../lib/links'
 import { FORMAT_LABELS } from '../lib/records'
 import type { CollectionRecord } from '../lib/records'
@@ -24,7 +24,7 @@ export default function Wantlist({
   records: CollectionRecord[]
   members: Member[]
 }) {
-  const connected = discogsLogin() !== null
+  const connected = useDiscogs() !== null
   if (wants.length === 0)
     return (
       <p className="muted want-empty">

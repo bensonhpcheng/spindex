@@ -9,6 +9,7 @@ import { collection, deleteDoc, doc, getDocsFromServer, writeBatch } from 'fireb
 import type { DocumentReference } from 'firebase/firestore'
 import { accountRef, removeAccess } from './accounts'
 import { auth, db } from './firebase'
+import { deleteServices } from './services'
 
 /** Everything under accounts/{uid}. Firestore does not delete these with the account. */
 const PARTS = ['records', 'plays', 'listening', 'wishlist', 'invites', 'access', 'members'] as const
@@ -51,6 +52,7 @@ export async function deleteAccount(workingIn: string | null): Promise<string | 
     return 'Your account can’t be deleted right now. Check your connection and try again. Nothing has been deleted.'
   }
   try {
+    await deleteServices(user.uid)
     if (workingIn && workingIn !== user.uid) await leave(workingIn, user.uid)
     for (let start = 0; start < refs.length; start += 450) {
       const batch = writeBatch(db)

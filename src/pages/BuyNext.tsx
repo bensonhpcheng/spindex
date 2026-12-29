@@ -17,7 +17,7 @@ import {
 } from '../lib/listening'
 import { addUrl } from '../lib/links'
 import { matchKey } from '../lib/records'
-import { discogsLogin } from '../lib/discogs'
+import { useDiscogs } from '../lib/discogs'
 import { sameAlbum } from '../lib/shelf'
 import { wantAlbum } from '../lib/wants'
 import { addWant, removeWant, useWants } from '../lib/wantsStore'
@@ -77,7 +77,7 @@ export default function BuyNext() {
   const spotify = useSpotify()
   // A price costs up to two lookups, so each suggestion's is fetched when asked for.
   const [priced, setPriced] = useState<ReadonlySet<string>>(new Set())
-  const connected = discogsLogin() !== null
+  const connected = useDiscogs() !== null
 
   const [memberId, setMemberId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

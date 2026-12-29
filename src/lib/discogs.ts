@@ -1,3 +1,4 @@
+import { useMemo, useSyncExternalStore } from 'react'
 import { MAX_VARIANT, editionFromRecord } from './records'
 import type { Format } from './records'
 import { bare, barcodeForms, findPressings, getJson, originalYear, sortFor } from './releaseLookup'
@@ -9,7 +10,8 @@ import type { Track } from './tracklist'
  * ADR-056: Discogs as the first source for a scanned or typed code. Its API
  * answers a browser directly, but only with a personal access token. The token
  * can act on the owner's Discogs account, so it lives in this browser's storage
- * and nowhere else: never in the code, never in the shared collection.
+ * and, for someone signed in, under their own login (ADR-071): never in the
+ * code, never in the shared collection.
  */
 
 const STORE = 'spindex.discogs'
@@ -20,6 +22,27 @@ type Fetch = typeof fetch
 export interface DiscogsLogin {
   token: string
   username: string
+  /** ADR-071: also kept under the person's own login, for their other devices. */
+  everywhere?: boolean
+}
+
+const listeners = new Set<() => void>()
+const changed = () => listeners.forEach((l) => l())
+const stored = () => localStorage.getItem(STORE)
+
+/** The login as it is now, also when it arrives from another device. */
+export function useDiscogs(): DiscogsLogin | null {
+  const raw = useSyncExternalStore((l) => {
+    listeners.add(l)
+    return () => void listeners.delete(l)
+  }, stored)
+  // `raw` is what discogsLogin reads.
+  return useMemo(discogsLogin, [raw])
+}
+
+export function keepDiscogs(login: DiscogsLogin): void {
+  localStorage.setItem(STORE, JSON.stringify(login))
+  changed()
 }
 
 export function discogsLogin(): DiscogsLogin | null {
@@ -33,6 +56,7 @@ export function discogsLogin(): DiscogsLogin | null {
 
 export function disconnectDiscogs(): void {
   localStorage.removeItem(STORE)
+  changed()
 }
 
 /** Discogs no longer accepts the token (it was replaced or removed). */
@@ -55,7 +79,7 @@ export async function connectDiscogs(raw: string, f: Fetch = fetch): Promise<Dis
   if (!/^[A-Za-z0-9]{20,100}$/.test(token)) throw new DiscogsRejected('Not a token')
   const { username } = await ask<{ username: string }>('/oauth/identity', token, f)
   const login = { token, username }
-  localStorage.setItem(STORE, JSON.stringify(login))
+  keepDiscogs(login)
   return login
 }
 

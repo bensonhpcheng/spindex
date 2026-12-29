@@ -619,4 +619,27 @@ describe('sharing one collection (ADR-048)', () => {
     await assertSucceeds(deleteDoc(doc(aliceDb(), 'accounts', ALICE, 'access', BOB)))
     await assertSucceeds(deleteDoc(pointer(aliceDb())))
   })
+
+  it('connected services are private to the person, even from the shelf owner (ADR-071)', async () => {
+    const services = (db: ReturnType<typeof google>) => doc(db, 'users', BOB, 'private', 'services')
+    const mine = {
+      discogsToken: 'x'.repeat(40),
+      discogsUsername: 'bob',
+      updatedAt: serverTimestamp(),
+    }
+    await assertSucceeds(setDoc(doc(aliceDb(), 'accounts', ALICE, 'invites', CODE), invite()))
+    await assertSucceeds(join(google(BOB)))
+    await assertSucceeds(setDoc(services(google(BOB)), mine))
+    await assertSucceeds(getDoc(services(google(BOB))))
+    for (const other of [aliceDb(), google('carol-uid')]) {
+      await assertFails(getDoc(services(other)))
+      await assertFails(setDoc(services(other), mine))
+      await assertFails(deleteDoc(services(other)))
+    }
+    await assertFails(getDocs(collection(aliceDb(), 'users', BOB, 'private')))
+    await assertFails(setDoc(services(google(BOB)), { ...mine, junk: 'x' }))
+    await assertFails(setDoc(services(google(BOB)), { ...mine, discogsToken: 'x'.repeat(101) }))
+    await assertFails(setDoc(doc(google(BOB), 'users', BOB, 'private', 'other'), mine))
+    await assertSucceeds(deleteDoc(services(google(BOB))))
+  })
 })

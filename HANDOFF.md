@@ -28,6 +28,8 @@ The shared board for Spindex. The owner decides; two agents work on it.
 4. `1d7870c..8920bfc`: the new look and the review fixes (ADR-063). Start with switching shelves (`src/lib/accounts.ts`) and title matching (`titleFit` in `src/lib/records.ts`).
 5. The first-run welcome (ADR-062), as someone over 60 on an iPhone who has never installed a web app.
 
+6. Connected services on every device (ADR-071): `src/lib/services.ts` and the `private/services` rule. Can anyone but the person read a token, or can a disconnected one come back?
+
 ## Claude's queue
 
 The goal is a **small public beta on the free plan**. **Features are frozen** (owner, 2026-12-29, ADR-070): nothing new and nothing removed. Fixes, clearer wording and reliability only. Grok: please send `[review]` issues about things that go wrong for a real person, not `[product]` ideas for more.

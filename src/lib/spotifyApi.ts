@@ -86,6 +86,12 @@ const login = (): Login | null => {
 
 export const spotifyClientId = (): string => CLIENT_ID || (read<string>(APP) ?? '')
 
+/** ADR-071: set up on another device, so here it only takes a tap. */
+export function keepClientId(id: string): void {
+  localStorage.setItem(APP, JSON.stringify(id))
+  set({})
+}
+
 /** Must match the address registered with Spotify, to the letter. */
 export const redirectUri = (): string => `${window.location.origin}${import.meta.env.BASE_URL}`
 

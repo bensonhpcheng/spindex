@@ -16,7 +16,8 @@ import { useHoldUpdate } from '../lib/updateHold'
 /** ADR-059: Settings → Spotify. Optional; the zip upload works without it. */
 export default function SpotifyCard() {
   const { name, finishing, problem } = useSpotify()
-  const [clientId, setClientId] = useState(spotifyClientId)
+  const [typed, setClientId] = useState<string | null>(null)
+  const clientId = typed ?? spotifyClientId()
   const [editing, setEditing] = useState(false)
   useHoldUpdate(editing)
   const [copied, setCopied] = useState(false)
@@ -150,8 +151,9 @@ export default function SpotifyCard() {
           )}
           <p className="muted small">
             Privacy: Spindex reads your name, saved albums and top songs, and can&rsquo;t change
-            anything on Spotify. Your login stays in this browser. The albums are shown and then
-            forgotten, never saved to the shared shelf. Disconnect deletes all of it here.
+            anything on Spotify. Your login stays in this browser, so each device connects once;
+            after the first, that is one tap. The albums are shown and then forgotten, never saved
+            to the shared shelf. Disconnect deletes all of it here.
           </p>
         </>
       )}

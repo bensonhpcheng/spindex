@@ -334,6 +334,11 @@ Architectural decision records and their rationale.
   - *Exact enough to say yes:* punctuation, "&"/"and", "4"/"IV", and catalog numbers (`src/lib/search.ts`). Home, Shelf and Spin share it.
   - *A guess is shown as a question:* spelling slips and initials (CSNY) appear under "Is it one of these?", never as "You own it".
   - *Owned under another name:* "Jimi Hendrix" on Spotify is "The Jimi Hendrix Experience" on the sleeve (`sameAct`), so Buy no longer suggests it. The titles must match too.
+- **ADR-071 (Connect a service once) — amends ADR-056, 059:** Owner request, 2026-12-29. A Discogs token connected by someone signed in with Google is kept at `users/{uid}/private/services` and reaches their other devices (`src/lib/services.ts`). A guest's stays in the browser.
+  - *Private to the person:* not on the shelf, so neither the shelf's owner nor anyone sharing it can read it. Whoever runs the Firebase project technically can; the card and the privacy page say so. Tokens saved under the old "this browser only" promise move only when the person taps "Use on all my devices".
+  - *Disconnect* on one device disconnects all. Signing out clears only that device. Only answers from the server are applied, so an old offline copy can't bring a login back.
+  - *Spotify's login stays per device:* renewing it on one device retires the other's copy. Its Client ID (public) travels, so another device connects with one tap.
+  - *Needs new database rules.* With older ones, each device connects by itself as before.
 
 ---
 

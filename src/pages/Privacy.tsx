@@ -22,7 +22,13 @@ export default function Privacy() {
           uploaded. Only totals per album and artist, and your saved albums, are kept.
         </li>
         <li>
-          <strong>If you connect Discogs or Spotify:</strong> that login stays in this browser.
+          <strong>If you connect Discogs:</strong> signed in with Google, the token is kept in a
+          part of the database only your login can open, so your other devices can use it. Otherwise
+          it stays in this browser.
+        </li>
+        <li>
+          <strong>If you connect Spotify:</strong> that login stays in this browser. Only the app ID
+          you set it up with, which isn&rsquo;t secret, is kept for your other devices.
         </li>
       </ul>
 

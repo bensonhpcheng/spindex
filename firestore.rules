@@ -258,6 +258,19 @@ service cloud.firestore {
                             && str(request.resource.data.accountId, 128)
                             && existsAfter(/databases/$(database)/documents/accounts/$(request.resource.data.accountId)/access/$(uid))
                             && optTime(request.resource.data, 'joinedAt');
+
+      // ADR-071: services connected once for all of a person's devices. Theirs
+      // alone: not the shelf owner's, and not anyone's who shares the shelf.
+      match /private/services {
+        allow read, delete: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isGoogleUser() && request.auth.uid == uid
+                              && request.resource.data.keys().hasOnly(
+                                   ['discogsToken', 'discogsUsername', 'spotifyClientId', 'updatedAt'])
+                              && optStr(request.resource.data, 'discogsToken', 100)
+                              && optStr(request.resource.data, 'discogsUsername', 100)
+                              && optStr(request.resource.data, 'spotifyClientId', 32)
+                              && optTime(request.resource.data, 'updatedAt');
+      }
     }
 
     // Global Discogs cache (SPEC §3) — shared across all accounts so a popular
