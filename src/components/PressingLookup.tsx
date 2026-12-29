@@ -13,7 +13,8 @@ import Sleeve from './Sleeve'
 interface PressingLookupProps {
   /** The format chosen on the form: its pressings are listed first. */
   format: Format
-  onPick: (pressing: Pressing) => void
+  /** With the number that found it. */
+  onPick: (pressing: Pressing, code: string) => void
   onManual: () => void
   /** A number to look up straight away: from the Add screen or a scan elsewhere (ADR-057). */
   initialCode?: string
@@ -43,6 +44,7 @@ export default function PressingLookup({
   const [number, setNumber] = useState(initialCode)
   const [state, setState] = useState<State>({ kind: 'idle' })
   const latest = useRef(0)
+  const asked = useRef('')
 
   const [filter, setFilter] = useState('')
   const [rejected, setRejected] = useState(false)
@@ -57,13 +59,14 @@ export default function PressingLookup({
     }
     setState({ kind: 'idle' })
     setNumber('')
-    onPick(full)
+    onPick(full, asked.current)
   }
 
   async function lookUp(raw: string) {
     const code = readCode(raw)
     if (!code) return
     const run = ++latest.current
+    asked.current = raw
     setState({ kind: 'loading' })
     try {
       const { list, rejected } = await searchPressings(code, format)

@@ -7,7 +7,18 @@ export interface StackItem {
   /** Pressings that share the barcode; `pick` is the chosen one. */
   list: Pressing[]
   pick: number
+  /** Ticked: added, or if it's already on the shelf, updated. */
   include: boolean
+  /** Someone said which of the pressings it is; until then `pick` is a guess. */
+  picked?: boolean
+  /** ADR-072: for one already on the shelf, everything the sources know about it. */
+  known?: Pressing[]
+  /** Which of several copies it is. */
+  copy?: string
+  /** Add it as another copy instead. */
+  asNew?: boolean
+  /** Also replace what was entered before. */
+  replace?: boolean
 }
 
 const STORE = 'spindex.stack'

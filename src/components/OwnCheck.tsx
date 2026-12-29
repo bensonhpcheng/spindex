@@ -20,6 +20,7 @@ import DiscogsCredit from './DiscogsCredit'
 import Icon from './Icon'
 import PriceTag, { PriceNote } from './PriceTag'
 import Sleeve from './Sleeve'
+import UpdateCopy from './UpdateCopy'
 
 type Scan =
   | { kind: 'loading' }
@@ -286,6 +287,7 @@ function Verdict({
         <>
           <p className="small own-label">On your shelf</p>
           <Copies records={copies} members={members} />
+          {!prices && <UpdateCopy code={code} list={list} records={records} members={members} />}
         </>
       )}
       <div className="own-actions">

@@ -2,27 +2,39 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
-import { addRecord, setTracks, useRecords } from '../lib/recordsStore'
+import { addRecord, enrichRecord, setTracks, useRecords } from '../lib/recordsStore'
 import { completePressing, firstYear, searchPressings } from '../lib/discogs'
+import { findTarget, isCertain, knownPick, planUpdate, readFully } from '../lib/enrich'
+import type { Target } from '../lib/enrich'
 import { imageLoads } from '../lib/covers'
 import { myMemberId } from '../lib/me'
 import { FORMAT_LABELS, OFFERED_FORMATS, validateRecord } from '../lib/records'
-import type { Format } from '../lib/records'
+import type { CollectionRecord, Format } from '../lib/records'
 import { pressingLine, readCode } from '../lib/releaseLookup'
-import { ownedCopies } from '../lib/shelf'
 import { MAX_CHOICES, MAX_STACK, loadStack, saveStack } from '../lib/stack'
 import type { StackItem } from '../lib/stack'
 import { findTracklist, tracksForRelease } from '../lib/tracklist'
 import { useOnline } from '../lib/useOnline'
 import { fulfilled } from '../lib/wants'
 import { removeWant, useWants } from '../lib/wantsStore'
+import type { Member } from '../lib/types'
 import BarcodeScanner from '../components/BarcodeScanner'
+import CopyPicker, { PressingPicker } from '../components/CopyPicker'
 import DiscogsCredit from '../components/DiscogsCredit'
 import Icon from '../components/Icon'
 import Sleeve from '../components/Sleeve'
+import UpdatePreview from '../components/UpdatePreview'
 import { useHoldUpdate } from '../lib/updateHold'
 
-/** ADR-057: scan record after record, check the list once, add them together. */
+const count = (n: number) => `${n} ${n === 1 ? 'record' : 'records'}`
+
+/** The shelf's copy of a scanned record, or that it's a new one. */
+const targetOf = (records: readonly CollectionRecord[], i: StackItem, owner: string): Target =>
+  i.asNew
+    ? { kind: 'new', other: null }
+    : findTarget(records, i.picked ? [i.list[i.pick]] : i.list, owner, i.copy)
+
+/** ADR-057, 072: scan record after record, check the list once, then add and update together. */
 export default function Stack() {
   const navigate = useNavigate()
   const { user, accountId } = useAuth()
@@ -36,9 +48,16 @@ export default function Stack() {
   const [ownerId, setOwnerId] = useState<string | null>(null)
   const [format, setFormat] = useState<Format>('vinyl')
   const [saving, setSaving] = useState<{ done: number; of: number } | null>(null)
+  const [result, setResult] = useState<{ added: number; updated: number } | null>(null)
   useHoldUpdate(saving !== null)
   // The truth lives here so a scan, a lookup and a save can't overwrite each other.
   const pile = useRef(items)
+  // A lookup or a save finishes long after it started: it needs the shelf as it is then.
+  const shelf = useRef(records)
+  shelf.current = records
+  const owner = ownerId ?? myMemberId(members, user?.uid, accountId) ?? ''
+  const ownerNow = useRef(owner)
+  ownerNow.current = owner
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   // Leaving stops everything: the pile is saved, and a save still running in the
@@ -60,6 +79,36 @@ export default function Stack() {
   const patch = (code: string, next: Partial<StackItem>) =>
     change((all) => all.map((i) => (i.code === code ? { ...i, ...next } : i)))
 
+  /** ADR-072: reads everything about a record you have, and ticks it if that fills a blank. */
+  async function compare(code: string): Promise<boolean> {
+    const item = pile.current.find((i) => i.code === code)
+    if (!item) return false
+    const target = targetOf(shelf.current, item, ownerNow.current)
+    if (target.kind !== 'copy') {
+      patch(code, { known: undefined, include: target.kind === 'new' })
+      return false
+    }
+    const at = item.picked ? item.pick : knownPick(target.record, item.list)
+    const known = await readFully(item.list, at >= 0 ? at : null, target.record)
+    const plan = planUpdate(target.record, known)
+    const replace = !target.different && plan.replaces.length > 0 && isCertain(code, known)
+    const useful = plan.fills.length > 0 || replace
+    patch(code, {
+      known,
+      replace,
+      ...(at >= 0 ? { pick: at, picked: true } : {}),
+      // An entry for another pressing is left alone unless you say so.
+      include: useful && !target.different,
+    })
+    return useful
+  }
+
+  /** You said which pressing or copy it is: look again with that. */
+  function answer(code: string, next: Partial<StackItem>) {
+    patch(code, { ...next, known: undefined, replace: false, include: false })
+    queue.current = queue.current.then(() => compare(code)).catch(() => undefined)
+  }
+
   function lookUp(code: string) {
     patch(code, { state: 'waiting' })
     // One at a time: both catalogs limit how fast they may be asked.
@@ -69,16 +118,22 @@ export default function Stack() {
       if (!parsed) return patch(code, { state: 'none' })
       try {
         const { list } = await searchPressings(parsed, format)
-        const owned = ownedCopies(records, list).copies.length > 0
-        patch(code, {
-          state: list.length ? 'found' : 'none',
-          list: list.slice(0, MAX_CHOICES),
-          pick: 0,
-          // Already on the shelf: left out unless ticked, so a rescan can't double it.
-          include: list.length > 0 && !owned,
-        })
-        if (list[0]) setStatus(`✓ ${list[0].title}. Next record…`)
-        else setStatus('Not listed. It’s in the pile so you can add it by hand. Next record…')
+        if (!list.length) {
+          patch(code, { state: 'none', list: [] })
+          return setStatus('Not listed. It’s in the pile so you can add it by hand. Next record…')
+        }
+        const base = { list: list.slice(0, MAX_CHOICES), pick: 0 }
+        const target = findTarget(shelf.current, base.list, ownerNow.current)
+        if (target.kind === 'new') {
+          patch(code, { ...base, state: 'found', include: true })
+          return setStatus(`✓ ${list[0].title}. New. Next record…`)
+        }
+        patch(code, base)
+        const useful = await compare(code)
+        patch(code, { state: 'found' })
+        setStatus(
+          `✓ ${list[0].title}. You have it${useful ? '; there’s something to update' : ''}. Next record…`,
+        )
       } catch {
         patch(code, { state: 'failed' })
         setStatus('That lookup failed. You can retry it from the list. Next record…')
@@ -106,14 +161,38 @@ export default function Stack() {
   }, [loading])
 
   if (!accountId || loading) return null
-  const owner = ownerId ?? myMemberId(members, user?.uid, accountId) ?? ''
   const ready = items.filter((i) => i.state === 'found' && i.include)
+  const updates = ready.filter((i) => targetOf(records, i, owner).kind === 'copy').length
+  const adds = ready.length - updates
+  const action =
+    [
+      adds && `Add ${count(adds)}`,
+      updates && `${adds ? 'update' : 'Update'} ${adds ? updates : count(updates)}`,
+    ]
+      .filter(Boolean)
+      .join(', ') || 'Nothing to save'
   const waiting = items.filter((i) => i.state === 'waiting').length
 
   async function save() {
     const todo = ready
+    const tally = { added: 0, updated: 0 }
     setSaving({ done: 0, of: todo.length })
     for (const [n, item] of todo.entries()) {
+      const target = targetOf(shelf.current, item, owner)
+      if (target.kind !== 'new') {
+        if (target.kind === 'copy' && item.known) {
+          const plan = planUpdate(target.record, item.known)
+          enrichRecord(accountId!, target.record.id, {
+            ...plan.fill,
+            ...(item.replace ? plan.replace : {}),
+          })
+          tally.updated++
+          change((all) => all.filter((i) => i.code !== item.code))
+        }
+        if (!alive.current) return
+        setSaving({ done: n + 1, of: todo.length })
+        continue
+      }
       const p = await completePressing(item.list[item.pick])
       const [year, coverOk] = await Promise.all([
         firstYear(p),
@@ -143,6 +222,7 @@ export default function Stack() {
           genres: p.genres,
         }
         const id = addRecord(accountId!, result.input, extras)
+        tally.added++
         change((all) => all.filter((i) => i.code !== item.code))
         for (const w of fulfilled(wants, { ...result.input, ...extras }))
           removeWant(accountId!, w.id)
@@ -159,7 +239,8 @@ export default function Stack() {
     }
     if (!alive.current) return
     setSaving(null)
-    if (pile.current.length === 0) navigate('/collection')
+    if (pile.current.length === 0 && !tally.updated) navigate('/collection')
+    else setResult(tally)
   }
 
   return (
@@ -169,8 +250,8 @@ export default function Stack() {
       </Link>
       <h2>Scan a stack</h2>
       <p className="lede">
-        Scan one after another. Check the list, then add them all together. Nothing is saved until
-        you do.
+        Scan one after another. New records are added; ones you have get their missing details
+        filled in. Check the list first: nothing is saved until you say so.
       </p>
 
       <div className="stack-options">
@@ -180,6 +261,7 @@ export default function Stack() {
           disabled={!online || saving !== null}
           onClick={() => {
             setStatus(null)
+            setResult(null)
             setScanning(true)
           }}
         >
@@ -210,15 +292,30 @@ export default function Stack() {
       </div>
       {!online && <p className="muted">Scanning needs a signal.</p>}
 
+      {result && (
+        <p className="stack-result" role="status">
+          ✓{' '}
+          {[
+            result.added && `${count(result.added)} added`,
+            result.updated && `${count(result.updated)} updated`,
+          ]
+            .filter(Boolean)
+            .join(', ')}
+          . <Link to="/collection">See the shelf</Link>
+        </p>
+      )}
+
       {items.length > 0 && (
         <ul className="stack-list">
           {items.map((i) => (
             <Row
               key={i.code}
               item={i}
-              owned={i.list.length > 0 && ownedCopies(records, [i.list[i.pick]]).copies.length > 0}
+              target={i.state === 'found' ? targetOf(records, i, owner) : null}
+              members={members}
               disabled={saving !== null}
               onChange={(next) => patch(i.code, next)}
+              onAnswer={(next) => answer(i.code, next)}
               onRetry={() => lookUp(i.code)}
               onRemove={() => change((all) => all.filter((x) => x.code !== i.code))}
             />
@@ -236,10 +333,10 @@ export default function Stack() {
             onClick={() => void save()}
           >
             {saving
-              ? `Adding ${Math.min(saving.done + 1, saving.of)} of ${saving.of}…`
+              ? `Saving ${Math.min(saving.done + 1, saving.of)} of ${saving.of}…`
               : waiting > 0
                 ? `Looking up ${waiting}…`
-                : `Add ${ready.length} ${ready.length === 1 ? 'record' : 'records'}`}
+                : action}
           </button>
           {saving && <span className="muted small">Keep this page open until it finishes.</span>}
         </div>
@@ -254,36 +351,56 @@ export default function Stack() {
 
 function Row({
   item,
-  owned,
+  target,
+  members,
   disabled,
   onChange,
+  onAnswer,
   onRetry,
   onRemove,
 }: {
   item: StackItem
-  owned: boolean
+  target: Target | null
+  members: Member[]
   disabled: boolean
   onChange: (next: Partial<StackItem>) => void
+  onAnswer: (next: Partial<StackItem>) => void
   onRetry: () => void
   onRemove: () => void
 }) {
   const p = item.list[item.pick]
+  const copy = target?.kind === 'copy' ? target : null
+  const plan = copy && item.known ? planUpdate(copy.record, item.known) : null
+  const has = target !== null && target.kind !== 'new'
+  // Nothing to tick when there is nothing to do, or it isn't clear to which copy.
+  const idle = has && (!plan || (!plan.fills.length && !(item.replace && plan.replaces.length)))
   return (
     <li className="stack-item">
       {item.state === 'found' && p ? (
         <>
           <input
             type="checkbox"
-            checked={item.include}
-            disabled={disabled}
-            aria-label={`Add ${p.title}`}
+            checked={item.include && !idle}
+            disabled={disabled || idle}
+            aria-label={`${has ? 'Update' : 'Add'} ${p.title}`}
             onChange={(e) => onChange({ include: e.target.checked })}
           />
           <Sleeve artist={p.artist} title={p.title} coverUrl={p.coverUrl} size="sm" />
           <div className="list-main">
             <span className="list-title">{p.title}</span>
             <span className="list-artist">{p.artist}</span>
-            {item.list.length > 1 ? (
+            {item.list.length === 1 ? (
+              <span className="pressing-line">{pressingLine(p)}</span>
+            ) : has ? (
+              copy && (
+                <PressingPicker
+                  list={item.list}
+                  pick={item.picked ? item.pick : null}
+                  disabled={disabled}
+                  onPick={(pick) => onAnswer({ pick, picked: true })}
+                />
+              )
+            ) : (
               <select
                 value={item.pick}
                 disabled={disabled}
@@ -296,10 +413,50 @@ function Row({
                   </option>
                 ))}
               </select>
-            ) : (
-              <span className="pressing-line">{pressingLine(p)}</span>
             )}
-            {owned && <span className="badge">Already on your shelf</span>}
+            {has && (
+              <span className="badge">
+                {copy?.different ? 'You have another pressing' : 'On your shelf'}
+              </span>
+            )}
+            {target?.kind === 'new' && target.other && (
+              <span className="badge">
+                You have it on {FORMAT_LABELS[target.other.format ?? 'vinyl']}
+              </span>
+            )}
+            {target?.kind === 'which' && (
+              <CopyPicker
+                copies={target.copies}
+                members={members}
+                disabled={disabled}
+                onPick={(id) => onAnswer({ copy: id })}
+              />
+            )}
+            {plan && (
+              <UpdatePreview
+                plan={plan}
+                replace={Boolean(item.replace)}
+                disabled={disabled}
+                onReplace={(replace) =>
+                  onChange({ replace, include: replace || plan.fills.length > 0 })
+                }
+              />
+            )}
+            {copy && !plan && <span className="muted small">Checking for anything new…</span>}
+            {(has || item.asNew) && (
+              <button
+                type="button"
+                className="linklike small"
+                disabled={disabled}
+                onClick={() =>
+                  item.asNew
+                    ? onAnswer({ asNew: false })
+                    : onChange({ asNew: true, include: true, known: undefined })
+                }
+              >
+                {item.asNew ? 'Not another copy: update the one I have' : 'Add as another copy'}
+              </button>
+            )}
           </div>
         </>
       ) : (

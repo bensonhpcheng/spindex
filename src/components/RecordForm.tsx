@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Sleeve from './Sleeve'
+import UpdateCopy from './UpdateCopy'
 import AlbumSearch from './AlbumSearch'
 import PressingLookup from './PressingLookup'
 import { findCover, imageLoads } from '../lib/covers'
@@ -34,6 +35,8 @@ interface RecordFormProps {
   members: Member[]
   /** The rest of the collection, for the "you already own this" warning (T-05). */
   others?: CollectionRecord[]
+  /** ADR-072: when adding: the scan updated a copy already on the shelf instead. */
+  onUpdated?: (id: string) => void
   submitLabel: string
   /** `pressing` is set when a barcode or catalog number identified this copy (ADR-054). */
   onSubmit: (input: RecordInput, pressing: Pressing | null) => void
@@ -50,6 +53,7 @@ export default function RecordForm({
   initial,
   members,
   others = [],
+  onUpdated,
   submitLabel,
   onSubmit,
   onCancel,
@@ -68,6 +72,8 @@ export default function RecordForm({
   const dupes = findDuplicates(others, values.artist, values.title)
 
   const [pressing, setPressing] = useState<Pressing | null>(null)
+  const scanned = useMemo(() => pressing && [pressing], [pressing])
+  const [lookedUp, setLookedUp] = useState('')
   // What the last lookup wrote, so a second scan replaces it but never what was typed.
   const filled = useRef<{ edition?: string; variant?: string }>({})
   const latestPick = useRef(0)
@@ -175,7 +181,10 @@ export default function RecordForm({
         {!mode && (
           <PressingLookup
             format={values.format ?? 'vinyl'}
-            onPick={(p) => void fillFrom(p)}
+            onPick={(p, code) => {
+              setLookedUp(code)
+              void fillFrom(p)
+            }}
             onManual={() => document.getElementById('field-artist')?.focus()}
             initialCode={initialCode}
           />
@@ -373,6 +382,15 @@ export default function RecordForm({
               : ''}
             . Save anyway to add another copy.
           </p>
+        )}
+        {onUpdated && scanned && (
+          <UpdateCopy
+            code={lookedUp}
+            list={scanned}
+            records={others}
+            members={members}
+            onDone={onUpdated}
+          />
         )}
 
         <div className="year-pair">

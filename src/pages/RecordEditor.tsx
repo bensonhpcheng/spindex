@@ -64,6 +64,7 @@ export default function RecordEditor() {
         initialCode={params.get('code') ?? undefined}
         members={members}
         others={existing ? records.filter((r) => r.id !== existing.id) : records}
+        onUpdated={existing ? undefined : (id) => navigate(`/record/${id}`, { replace: true })}
         submitLabel={existing ? 'Save changes' : 'Add to shelf'}
         initial={{
           artist: existing?.artist ?? params.get('artist') ?? '',

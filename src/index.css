@@ -3171,6 +3171,40 @@ body.now-playing {
   gap: 0.75rem;
 }
 
+/* ADR-072: what a scan adds to a record you have */
+.update-preview p,
+.update-preview .check {
+  margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.update-copy {
+  margin: 1rem 0;
+}
+
+.update-copy select {
+  max-width: 100%;
+  margin: 0.35rem 0;
+  padding: 0.4rem 0.6rem;
+}
+
+.update-copy .btn {
+  margin-top: 0.6rem;
+}
+
+.stack-item select {
+  max-width: 100%;
+}
+
+.stack-item .list-main > .linklike {
+  align-self: flex-start;
+  padding-left: 0;
+}
+
+.stack-result {
+  font-weight: 600;
+}
+
 /* ── Wantlist and prices ───────────────────────────────────────────────── */
 
 .want-main {

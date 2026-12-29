@@ -87,7 +87,7 @@ export default function Add() {
             <Icon name="stack" size={24} />
             <span className="list-main">
               <span className="list-title">Scan a stack</span>
-              <span className="list-artist">Several records in a row, then add them together</span>
+              <span className="list-artist">Add new ones and fill in the ones you have</span>
             </span>
           </Link>
         </li>

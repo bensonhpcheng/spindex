@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore'
 import { db } from './firebase'
 import { recordsRef } from './accounts'
+import type { Facts } from './enrich'
 import { acceptableCover, buildNewRecord, buildRecordUpdate } from './records'
 import { watchShelf } from './shelfSync'
 import { reportSyncError } from './syncErrors'
@@ -90,6 +91,16 @@ export function updateRecord(
 ): void {
   void updateDoc(doc(recordsRef(accountId), recordId), {
     ...buildRecordUpdate(input, extras),
+    updatedAt: serverTimestamp(),
+  }).catch(report('update the record'))
+}
+
+/** ADR-072: only the facts a scan added; everything else on the record stays as it is. */
+export function enrichRecord(accountId: string, recordId: string, facts: Facts): void {
+  if (Object.keys(facts).length === 0) return
+  void updateDoc(doc(recordsRef(accountId), recordId), {
+    ...facts,
+    ...(facts.coverUrl ? { coverUrl: acceptableCover(facts.coverUrl) } : {}),
     updatedAt: serverTimestamp(),
   }).catch(report('update the record'))
 }

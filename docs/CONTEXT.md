@@ -339,6 +339,12 @@ Architectural decision records and their rationale.
   - *Disconnect* on one device disconnects all. Signing out clears only that device. Only answers from the server are applied, so an old offline copy can't bring a login back.
   - *Spotify's login stays per device:* renewing it on one device retires the other's copy. Its Client ID (public) travels, so another device connects with one tap.
   - *Needs new database rules.* With older ones, each device connects by itself as before.
+- **ADR-072 (Scanning also updates what you have) — amends ADR-057, and the freeze of ADR-070:** Owner request, 2026-12-29. Scan a stack now does both: new records are added, ones already on the shelf get what their entry lacks (`src/lib/enrich.ts`). The same offer appears after a single scan on Home and in the Add form.
+  - *Discogs by barcode wins:* "i would probably go with discog and compare the barcode for most accurate cover art and content" (owner). Then replacements start ticked, shown old → new, and a cover found by name gives way to the pressing's own. Matched any other way (MusicBrainz, a catalog number), replacing starts unticked. Blanks are always filled. "Reprise" → "Reprise MS 2038" counts as filling in. Never touched: artist, title, owner, notes, condition, plays, photos, generated art chosen on purpose, a chosen edition.
+  - *A barcode can belong to several pressings.* Until one is picked, only what they all agree on is used (usually the album's year and the label).
+  - *An entry for another pressing* is all or nothing and unticked: mixing two pressings describes neither.
+  - *Which copy:* same pressing first, then the chosen owner's; still two, it asks. A CD on the shelf doesn't stop the LP being added.
+  - *Cost:* up to three Discogs questions per record you own (search, release, original year).
 
 ---
 

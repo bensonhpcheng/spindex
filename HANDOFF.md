@@ -29,6 +29,7 @@ The shared board for Spindex. The owner decides; two agents work on it.
 5. The first-run welcome (ADR-062), as someone over 60 on an iPhone who has never installed a web app.
 
 6. Connected services on every device (ADR-071): `src/lib/services.ts` and the `private/services` rule. Can anyone but the person read a token, or can a disconnected one come back?
+7. Scanning what you already own (ADR-072): `src/lib/enrich.ts`. Can a scan change a fact someone typed without them ticking it, or write to the wrong copy?
 
 ## Claude's queue
 

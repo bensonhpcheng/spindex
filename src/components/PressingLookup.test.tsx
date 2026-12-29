@@ -30,7 +30,10 @@ const release = (id: string) => ({
 it('several pressings are offered, and the chosen one is used', async () => {
   const { onPick, onSubmit } = setup(() => json({ releases: [release('a'), release('b')] }))
   fireEvent.click(await screen.findByText('Album b'))
-  expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ releaseId: 'b' }))
+  expect(onPick).toHaveBeenCalledWith(
+    expect.objectContaining({ releaseId: 'b' }),
+    expect.any(String),
+  )
   expect(onSubmit).not.toHaveBeenCalled()
 })
 

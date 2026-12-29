@@ -139,7 +139,7 @@ export const ownsIt = (
   coreTitle(r.title) !== '' &&
   sameAlbumTitle(coreTitle(r.title), coreTitle(a.title))
 
-const samePressing = (r: Copy, w: Wanted) =>
+export const samePressing = (r: Copy, w: Wanted) =>
   w.discogsId && r.discogsReleaseId
     ? r.discogsReleaseId === String(w.discogsId)
     : Boolean(w.catalogNo && r.catalogNo && bare(r.catalogNo) === bare(w.catalogNo)) &&
