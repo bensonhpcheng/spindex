@@ -21,6 +21,7 @@ import { discogsLogin } from '../lib/discogs'
 import { sameAlbum } from '../lib/shelf'
 import { wantAlbum } from '../lib/wants'
 import { addWant, removeWant, useWants } from '../lib/wantsStore'
+import { useEnsureAccount } from '../lib/accountBootstrap'
 import { spotifySearchUrl } from '../lib/spotify'
 import { useSpotify } from '../lib/spotifyApi'
 import { myMemberId } from '../lib/me'
@@ -70,6 +71,7 @@ export default function BuyNext() {
   const { docs, loading, error: listeningError } = useListening(accountId)
 
   const { wants, loading: wantsLoading, error: wantsError } = useWants(accountId)
+  useEnsureAccount()
   const [params, setParams] = useSearchParams()
   const asked = params.get('tab')
   const tab = asked === 'wants' || asked === 'spotify' ? asked : 'ideas'

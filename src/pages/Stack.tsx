@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { addRecord, setTracks, useRecords } from '../lib/recordsStore'
+import { useEnsureAccount } from '../lib/accountBootstrap'
 import { completePressing, firstYear, searchPressings } from '../lib/discogs'
 import { imageLoads } from '../lib/covers'
 import { myMemberId } from '../lib/me'
@@ -29,6 +30,7 @@ export default function Stack() {
   const { records, loading } = useRecords()
   const { wants } = useWants(accountId)
   const online = useOnline()
+  useEnsureAccount()
   const [items, setItems] = useState<StackItem[]>(loadStack)
   const [scanning, setScanning] = useState(false)
   const [status, setStatus] = useState<string | null>(null)

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { addMember } from '../lib/accounts'
+import { useEnsureAccount } from '../lib/accountBootstrap'
 import { useMembers } from '../lib/useMembers'
 import { importRecords, useRecords } from '../lib/recordsStore'
 import { buildImportRows } from '../lib/importSheet'
@@ -17,6 +18,7 @@ export default function Import() {
   const { members } = useMembers(accountId)
   const { records, loading: recordsLoading } = useRecords()
   const navigate = useNavigate()
+  useEnsureAccount()
 
   // Pasted or CSV text, or the rows of an .xlsx file (ADR-049).
   const [text, setText] = useState<string | string[][]>('')

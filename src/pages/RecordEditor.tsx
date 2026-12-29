@@ -8,6 +8,7 @@ import { myMemberId } from '../lib/me'
 import { detectEdition, hasRealCover, isDataCover } from '../lib/records'
 import { fulfilled } from '../lib/wants'
 import { removeWant, useWants } from '../lib/wantsStore'
+import { useEnsureAccount } from '../lib/accountBootstrap'
 import RecordForm from '../components/RecordForm'
 import Icon from '../components/Icon'
 
@@ -21,6 +22,7 @@ export default function RecordEditor() {
   const { members, loading: membersLoading } = useMembers(accountId)
   const { records, loading: recordsLoading } = useRecords()
   const { wants } = useWants(accountId)
+  useEnsureAccount()
 
   if (!accountId || (id && recordsLoading)) return null
   if (membersLoading || members.length === 0) {

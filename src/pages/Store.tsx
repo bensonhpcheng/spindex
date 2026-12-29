@@ -4,6 +4,7 @@ import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { useRecords } from '../lib/recordsStore'
 import { useWants } from '../lib/wantsStore'
+import { useEnsureAccount } from '../lib/accountBootstrap'
 import Icon from '../components/Icon'
 import OwnCheck from '../components/OwnCheck'
 import Wantlist from '../components/Wantlist'
@@ -14,6 +15,7 @@ export default function Store() {
   const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
   const { wants, loading: wantsLoading, error: wantsError } = useWants(accountId)
+  useEnsureAccount()
 
   useEffect(() => {
     document.body.classList.add('store')

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
+import { useEnsureAccount } from '../lib/accountBootstrap'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 import SyncCard from '../components/SyncCard'
 import SharingCard from '../components/SharingCard'
@@ -26,6 +27,7 @@ export default function Members() {
 function ShelfSettings() {
   const { accountId } = useAuth()
   const { members, loading } = useMembers(accountId)
+  useEnsureAccount()
 
   const [newName, setNewName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)

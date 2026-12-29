@@ -32,6 +32,7 @@ import {
 import { disconnectDiscogs } from './discogs'
 import { disconnectSpotify } from './spotifyApi'
 import { copyWants, snapshotWants } from './wantsStore'
+import { bootstrapOnAuth } from './bootstrapOnAuth'
 
 interface AuthState {
   user: User | null
@@ -138,8 +139,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
       // Ask the browser not to evict this origin's data (granted for installed apps).
       void navigator.storage?.persist?.().catch(() => false)
-      if (nextUser) {
-        // Bootstrap is idempotent: it no-ops when the account already exists.
+      if (bootstrapOnAuth(nextUser)) {
+        // Google/email sessions bootstrap immediately. Anonymous visits wait
+        // until a page that needs a member label calls useEnsureAccount.
         void ensureAccount(nextUser).catch((err) => {
           // The sign-in screen is not showing, so `error` would never be seen.
           reportSyncError('Your collection could not be set up. Reload to try again.', err)
