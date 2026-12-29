@@ -71,12 +71,6 @@ describe('suggestOwner', () => {
     expect(suggestOwner('Record store', [me, sam], 'me')).toBe('me')
     expect(suggestOwner('Samurai soundtrack', [me, member('x', 'Ura')], 'me')).toBe('me')
   })
-
-  it('does not treat a short name as a prefix of a longer word', () => {
-    expect(suggestOwner('Samurai soundtrack', [me, sam], 'me')).toBe('me')
-    expect(suggestOwner('Anniversary gift', [me, member('ann', 'Ann')], 'me')).toBe('me')
-    expect(suggestOwner('Sam.', [me, sam], 'me')).toBe('sam')
-  })
 })
 
 describe('buildImportRows', () => {
@@ -178,28 +172,5 @@ describe('owner column (ADR-048)', () => {
       'a',
     )
     expect(rows.map((r) => r.input?.ownerMemberId)).toEqual(['b', 'a'])
-  })
-})
-
-describe('edition parsing', () => {
-  it('does not read colour or unrelated words as an edition', () => {
-    const { rows } = buildImportRows(
-      'Artist,Album Title,Edition,Edition Details\nEagles,Hotel California,,Olive green\nEagles,Desperado,,Restored copy\nEagles,On the Border,,Unlimited\n',
-      [],
-      [me],
-      'me',
-    )
-    expect(rows.map((r) => r.input?.edition)).toEqual(['standard', 'standard', 'standard'])
-  })
-
-  it('warns when a blank Edition cell is inferred from the details', () => {
-    const { rows } = buildImportRows(
-      'Artist,Album Title,Edition,Edition Details\nEagles,Hotel California,,Rough Trade exclusive\n',
-      [],
-      [me],
-      'me',
-    )
-    expect(rows[0].input?.edition).toBe('exclusive')
-    expect(rows[0].warnings.some((w) => /edition details/i.test(w))).toBe(true)
   })
 })

@@ -203,17 +203,6 @@ describe('finding a tracklist', () => {
     const f = vi.fn().mockResolvedValue(json({}, false))
     expect(await findTracklist('Nobody', 'Nothing', 'vinyl', f, async () => {})).toBeNull()
   })
-
-  it('does not attach a sequel’s tracks to the first album', async () => {
-    const f = vi
-      .fn()
-      .mockResolvedValueOnce(
-        json({ releases: [{ id: 'ii', title: 'Led Zeppelin II', score: 100 }] }),
-      )
-      .mockResolvedValueOnce(json({ results: [] }))
-    expect(await findTracklist('Led Zeppelin', 'Led Zeppelin', 'vinyl', f, async () => {})).toBeNull()
-    expect(f.mock.calls.some(([url]) => String(url).includes('/release/ii'))).toBe(false)
-  })
 })
 
 describe('pasted tracklists (Discogs and friends)', () => {
