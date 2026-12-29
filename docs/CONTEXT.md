@@ -330,7 +330,7 @@ Architectural decision records and their rationale.
   - *Firebase's own provider waits forever* when Google's script is blocked or offline, and sign-in and the database wait with it. Ours gives up after 4 seconds, carries on without proof, and tries again later.
   - *Before enforcing:* requests without proof are refused then. That includes people whose browser blocks reCAPTCHA. Look at the share of verified requests in the console first, and test that a record saved offline survives a refused upload and goes up once there is proof.
   - *Quota:* 10,000 free checks a month, one per device each time its token runs out. Set the token's life to a day, not the default hour.
-- **ADR-070 (Search forgives; feature freeze for the beta):** The owner froze the feature set on 2026-12-29: nothing new, make what exists dependable. First result: "Do I own this?" said a flat no to 18 of 39 ordinary ways of typing records on a test shelf ("rumors", "guns and roses", "acdc", a catalog number).
+- **ADR-070 (Search forgives; feature freeze for the beta):** The owner froze the feature set on 2026-12-29: nothing new, make what exists dependable. First result: "Do I own this?" said a flat no to 21 of 39 ordinary ways of typing records on a test shelf ("rumors", "guns and roses", "acdc", a catalog number).
   - *Exact enough to say yes:* punctuation, "&"/"and", "4"/"IV", and catalog numbers (`src/lib/search.ts`). Home, Shelf and Spin share it.
   - *A guess is shown as a question:* spelling slips and initials (CSNY) appear under "Is it one of these?", never as "You own it".
   - *Owned under another name:* "Jimi Hendrix" on Spotify is "The Jimi Hendrix Experience" on the sleeve (`sameAct`), so Buy no longer suggests it. The titles must match too.
