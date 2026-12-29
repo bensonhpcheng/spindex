@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useHoldUpdate } from '../lib/updateHold'
 import { useAuth } from '../lib/AuthContext'
 import { googleProblem, googleUrl, prefersRedirect, takeGoogleReturn } from '../lib/googleRedirect'
 
@@ -9,6 +10,7 @@ export default function SignIn() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  useHoldUpdate(Boolean(email) || Boolean(password))
 
   // Back from Google (ADR-060).
   const signIn = useRef(signInWithGoogle)

@@ -308,6 +308,7 @@ Architectural decision records and their rationale.
   - *Matching:* one rule (`titleFit`) decides whether a catalogue title is the same album. A sequel never lends its tracks or cover; a title typed in short still works.
   - *"Couldn't load" is never shown as an empty* wantlist or suggestion list.
   - *Pull requests* run the same tests as a deploy, without deploying.
+- **ADR-064 (Updates wait for a dirty form) — amends ADR-052:** The worker is registered by hand (`injectRegister: false`), so the plugin never turned on skipWaiting. The autoUpdate client also never sends SKIP_WAITING, so a waiting worker would sit unused. The worker now skipWaiting and claims clients, which lets copies already installed activate the new version. The page reloads into that version only when no form is being filled in. A focused field, a control that differs from its default, or unsaved page state (record form, import preview, tracklist editor, sign-in, stack scan) holds the reload until it is clean.
 
 ---
 

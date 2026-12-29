@@ -41,6 +41,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Registered in src/lib/pwa.ts, which also checks for updates whenever the
       // app comes back to the foreground (an iPhone Home Screen app rarely reloads).
+      // injectRegister is false, so the plugin does not turn these on by itself.
+      // skipWaiting + clientsClaim let a waiting worker take over: copies already
+      // installed run the autoUpdate client, which never sends SKIP_WAITING.
+      // pwa.ts then reloads only when no form is being filled in.
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
@@ -65,6 +69,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         // The Firebase SDK bundle is large; precache it anyway — offline is P0.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

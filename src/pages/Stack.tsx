@@ -14,6 +14,7 @@ import { MAX_CHOICES, MAX_STACK, loadStack, saveStack } from '../lib/stack'
 import type { StackItem } from '../lib/stack'
 import { findTracklist, tracksForRelease } from '../lib/tracklist'
 import { useOnline } from '../lib/useOnline'
+import { useHoldUpdate } from '../lib/updateHold'
 import { fulfilled } from '../lib/wants'
 import { removeWant, useWants } from '../lib/wantsStore'
 import BarcodeScanner from '../components/BarcodeScanner'
@@ -35,6 +36,7 @@ export default function Stack() {
   const [ownerId, setOwnerId] = useState<string | null>(null)
   const [format, setFormat] = useState<Format>('vinyl')
   const [saving, setSaving] = useState<{ done: number; of: number } | null>(null)
+  useHoldUpdate(scanning || saving !== null)
   // The truth lives here so a scan, a lookup and a save can't overwrite each other.
   const pile = useRef(items)
   const queue = useRef<Promise<unknown>>(Promise.resolve())

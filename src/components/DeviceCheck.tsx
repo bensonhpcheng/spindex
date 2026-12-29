@@ -41,7 +41,7 @@ export default function DeviceCheck() {
       result.kind === 'latest'
         ? `You have the latest version (${APP_VERSION}).`
         : result.kind === 'newer'
-          ? `A newer version (${result.version}) is out. It’s downloading, and Spindex reloads by itself when it’s ready. Still here after a minute? Reload.`
+          ? `A newer version (${result.version}) is out. It’s downloading, and Spindex reloads by itself when it’s ready and no form is being filled in. Still here after a minute? Reload.`
           : 'Couldn’t check just now. Try again with a better signal.',
     )
   }
