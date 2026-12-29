@@ -83,7 +83,8 @@ export default function DiscogsCard() {
           )}
           <p className="muted small">
             The token is kept in this browser only and sent only to Discogs. It can act on your
-            Discogs account, so connect only devices you trust.
+            Discogs account, so connect only devices you trust. Disconnect when you are done on a
+            shared computer.
           </p>
         </>
       )}

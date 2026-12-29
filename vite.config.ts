@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
+import { CONTENT_SECURITY_POLICY } from './src/lib/csp'
 
 /** Shown in Settings so two devices can be compared ("is this one up to date?"). */
 const version = (() => {
@@ -22,6 +23,16 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      name: 'csp-meta',
+      transformIndexHtml(html, ctx) {
+        if (ctx.server) return html
+        return html.replace(
+          '<head>',
+          `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}" />`,
+        )
+      },
+    },
     {
       // The published version, for Settings → "Check for update" to compare with.
       // JSON is not in globPatterns below, so the offline copy never answers for it.
