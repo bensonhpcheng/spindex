@@ -1,4 +1,4 @@
-import { matchKey } from './records'
+import { bestTitle, matchKey } from './records'
 import type { Format } from './records'
 
 /**
@@ -334,12 +334,6 @@ export function tracksFromMusicBrainz(release: MbRelease): Track[] {
   return out.slice(0, MAX_TRACKS)
 }
 
-const sameAlbum = (a: string, b: string) => {
-  const x = matchKey(a)
-  const y = matchKey(b)
-  return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `)
-}
-
 /** The tracklist of one exact pressing (ADR-054: the one that was scanned). */
 export async function tracksForRelease(id: string, f: Fetch = fetch): Promise<Track[] | null> {
   const res = await f(
@@ -369,7 +363,11 @@ export async function fromMusicBrainz(
   )
   if (!search.ok) throw new Error(`MusicBrainz search failed: ${search.status}`)
   const found = ((await search.json()) as { releases?: MbRelease[] }).releases ?? []
-  const hit = found.find((r) => (r.score ?? 100) >= 80 && sameAlbum(r.title, title))
+  const hit = bestTitle(
+    found.filter((r) => (r.score ?? 100) >= 80),
+    title,
+    (r) => r.title,
+  )
   if (!hit) return null
   await wait(1100) // MusicBrainz asks for at most one request a second
   return tracksForRelease(hit.id, f)
@@ -400,12 +398,15 @@ export async function fromItunes(
   )
   if (!search.ok) throw new Error(`iTunes search failed: ${search.status}`)
   const albums = ((await search.json()) as { results?: ItunesItem[] }).results ?? []
-  const hit = albums.find(
-    (a) =>
-      a.collectionId &&
-      a.collectionName &&
-      sameAlbum(a.collectionName.replace(/\s*[([].*?[)\]]/g, ''), title) &&
-      (isVarious(artist) ? true : matchKey(a.artistName ?? '') === matchKey(artist)),
+  const hit = bestTitle(
+    albums.filter(
+      (a) =>
+        a.collectionId &&
+        a.collectionName &&
+        (isVarious(artist) || matchKey(a.artistName ?? '') === matchKey(artist)),
+    ),
+    title,
+    (a) => a.collectionName!.replace(/\s*[([].*?[)\]]/g, ''),
   )
   if (!hit) return null
   const res = await f(

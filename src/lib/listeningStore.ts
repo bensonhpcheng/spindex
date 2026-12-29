@@ -9,7 +9,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { db } from './firebase'
-import { reportSyncError } from './syncErrors'
+import { loadProblem, reportSyncError } from './syncErrors'
 import type { ListeningSummary } from './listening'
 
 /**
@@ -46,13 +46,15 @@ export function dismissInsight(accountId: string, memberId: string, key: string)
 export function useListening(accountId: string | null): {
   docs: ListeningDoc[]
   loading: boolean
+  error?: string
 } {
-  const [state, setState] = useState<{ docs: ListeningDoc[]; loading: boolean }>({
+  const [state, setState] = useState<{ docs: ListeningDoc[]; loading: boolean; error?: string }>({
     docs: [],
     loading: true,
   })
   useEffect(() => {
     if (!accountId) return setState({ docs: [], loading: false })
+    setState({ docs: [], loading: true })
     return onSnapshot(
       listeningRef(accountId),
       (snap) =>
@@ -62,7 +64,14 @@ export function useListening(accountId: string | null): {
           ),
           loading: false,
         }),
-      () => setState({ docs: [], loading: false }),
+      (err) => {
+        // Never pass off "couldn't load" as "nothing here": keep what was showing.
+        setState((s) => ({
+          docs: s.docs,
+          loading: false,
+          error: loadProblem('Spotify suggestions', err),
+        }))
+      },
     )
   }, [accountId])
   return state

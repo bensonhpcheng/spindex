@@ -39,7 +39,7 @@ export const MAX_VARIANT = 200
 export function detectEdition(title: string): Edition {
   const t = title.toLowerCase()
   if (/\blive\b|unplugged|in concert|\bconcert\b|演唱會|現場/.test(t)) return 'live'
-  if (/exclusive/.test(t)) return 'exclusive'
+  if (/\bexclusive\b/.test(t)) return 'exclusive'
   if (/\blimited\b|\bltd\b/.test(t)) return 'limited'
   if (/remaster|reissue|anniversary/.test(t)) return 'reissue'
   return 'standard'
@@ -64,9 +64,9 @@ export function editionFromRecord(title: string, notes: string | null | undefine
 export function parseEdition(raw: string): Edition | null {
   const v = raw.trim().toLowerCase()
   if (!v || v === 'standard' || v === 'regular' || v === 'normal') return 'standard'
-  if (/live/.test(v)) return 'live'
-  if (/exclusive|excl|shop|store|indie|rsd|record store day/.test(v)) return 'exclusive'
-  if (/limited|ltd|numbered/.test(v)) return 'limited'
+  if (/\blive\b/.test(v)) return 'live'
+  if (/\b(exclusive|excl|shop|store|indie|rsd)\b/.test(v)) return 'exclusive'
+  if (/\b(limited|ltd|numbered)\b/.test(v)) return 'limited'
   if (/reissue|re-issue|remaster|repress|anniversary/.test(v)) return 'reissue'
   return null
 }
@@ -502,4 +502,49 @@ export function acceptableCover(url: string | null | undefined): string | null {
   if (/^https:\/\//.test(u) && u.length <= 2048) return u
   if (isDataCover(u) && u.length <= MAX_COVER_DATA) return u
   return null
+}
+
+/** Words that name an edition, not a different album. */
+const EDITION =
+  /^(deluxe|remaster(ed)?|\d+(st|nd|rd|th)? anniversary|anniversary|expanded|super deluxe|special|edition|legacy|collector s|double lp|lp|box set)\b/
+
+/**
+ * "All Things Must Pass 50th Anniversary" is All Things Must Pass, but
+ * "Led Zeppelin II" is not Led Zeppelin: a longer title only matches when the
+ * extra words name an edition.
+ */
+export function sameAlbumTitle(a: string, b: string): boolean {
+  if (a === b) return true
+  const [short, long] = a.length < b.length ? [a, b] : [b, a]
+  if (!short || !long.startsWith(`${short} `)) return false
+  return EDITION.test(long.slice(short.length + 1))
+}
+
+/** Words that start a different album: "II", "Vol. 2", "1967-1970", "Live at…". */
+const ANOTHER = /^(\d|[ivx]+\b|vol(ume)?\b|part\b|pt\b|two\b|three\b|live\b|remix)/
+
+/**
+ * How well a catalogue's title fits the one on the record: 3 the same, 2 another
+ * edition of it, 1 the title typed in short ("Sgt. Pepper's"), 0 another album.
+ * A single word is never read as shorthand: "Bad" is not "Bad Animals".
+ */
+export function titleFit(a: string, b: string): number {
+  const x = coreTitle(a)
+  const y = coreTitle(b)
+  if (x === y) return 3
+  if (sameAlbumTitle(x, y)) return 2
+  const [short, long] = x.length < y.length ? [x, y] : [y, x]
+  if (!short.includes(' ') || !long.startsWith(`${short} `)) return 0
+  return ANOTHER.test(long.slice(short.length + 1)) ? 0 : 1
+}
+
+/** The best-fitting candidate, the catalogue's own order deciding ties. */
+export function bestTitle<T>(list: readonly T[], title: string, of: (t: T) => string): T | null {
+  let best: T | null = null
+  let top = 0
+  for (const item of list) {
+    const fit = titleFit(of(item), title)
+    if (fit > top) [best, top] = [item, fit]
+  }
+  return best
 }

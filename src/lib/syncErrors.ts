@@ -33,3 +33,9 @@ export function useSyncError(): string | null {
     () => null,
   )
 }
+
+/** Something on screen could not be read. Shown in its place, never as an empty list. */
+export function loadProblem(what: string, err: unknown): string {
+  console.error(`Spindex: could not load ${what}`, err)
+  return `Couldn’t load your ${what}. Nothing has been deleted; close and reopen Spindex to try again.`
+}

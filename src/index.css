@@ -47,8 +47,8 @@
     --text: #1c1612;
     --muted: #5f564c;
     --line: rgb(40 25 10 / 0.12);
-    --accent: #b8611d;
-    --accent-strong: #9a4e12;
+    --accent: #9c4d10;
+    --accent-strong: #7f3d0a;
     --accent-ink: #fff8f0;
     --spotify: #1aa34a;
     --danger: #b43328;
@@ -3374,7 +3374,7 @@ body.now-playing {
   font-size: clamp(1.6rem, 3vw, 2.1rem);
 }
 
-.settings-group {
+.settings .settings-group {
   margin: 1.75rem 0 0.75rem;
   color: var(--muted);
   font-family: inherit;
@@ -3687,4 +3687,9 @@ body.now-playing {
 
 .welcome details p {
   padding: 0.6rem;
+}
+
+/* Links inside a sentence are buttons too, but mustn't stretch its line. */
+button.linklike {
+  min-height: 0;
 }

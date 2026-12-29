@@ -302,6 +302,12 @@ Architectural decision records and their rationale.
   - *Home Screen first:* on Apple devices the installed app has its own storage, so a Safari login would not carry over.
   - *Sign-in is offered up front, never required:* "Skip for now" keeps ADR-042's no-sign-in start, and the backup reminder still appears at three records. Someone returning on a new device uses the same button and is offered their shelf.
   - *Two big choices* for the first record, scan or search; everything else sits under "Other ways to start".
+- **ADR-063 (Second reviewer: what was taken from it) — amends ADR-038:** Owner decision, 2026-12-29: a second coding agent works on this repo through pull requests; its first (#2) brought `docs/CODE_REVIEW.md` and a new look. Each claim was checked against the code before it was accepted; the verdicts are at the top of that file.
+  - *Look:* brass and ink instead of orange, framed shelf cards with two-line titles, a facts card. Corrected on the way in: light-theme accent darkened to pass 4.5:1, covers read out only on the record's own page, Settings headings and links inside sentences back to size.
+  - *Switching shelves* counts records that arrived, retries a refused batch one by one, and keeps a CD next to its vinyl.
+  - *Matching:* one rule (`titleFit`) decides whether a catalogue title is the same album. A sequel never lends its tracks or cover; a title typed in short still works.
+  - *"Couldn't load" is never shown as an empty* wantlist or suggestion list.
+  - *Pull requests* run the same tests as a deploy, without deploying.
 
 ---
 

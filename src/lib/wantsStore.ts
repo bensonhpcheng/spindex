@@ -10,7 +10,7 @@ import {
   setDoc,
 } from 'firebase/firestore'
 import { db } from './firebase'
-import { reportSyncError } from './syncErrors'
+import { loadProblem, reportSyncError } from './syncErrors'
 import { findWant } from './wants'
 import type { Want, WantInput } from './wants'
 
@@ -49,13 +49,18 @@ export async function copyWants(accountId: string, items: readonly WantInput[]):
 }
 
 /** The shared wantlist, newest first. */
-export function useWants(accountId: string | null): { wants: Want[]; loading: boolean } {
-  const [state, setState] = useState<{ wants: Want[]; loading: boolean }>({
+export function useWants(accountId: string | null): {
+  wants: Want[]
+  loading: boolean
+  error?: string
+} {
+  const [state, setState] = useState<{ wants: Want[]; loading: boolean; error?: string }>({
     wants: [],
     loading: true,
   })
   useEffect(() => {
     if (!accountId) return setState({ wants: [], loading: false })
+    setState({ wants: [], loading: true })
     return onSnapshot(
       wantsRef(accountId),
       (snap) => {
@@ -68,7 +73,10 @@ export function useWants(accountId: string | null): { wants: Want[]; loading: bo
           loading: false,
         })
       },
-      () => setState({ wants: [], loading: false }),
+      (err) => {
+        // Never pass off "couldn't load" as "nothing here": keep what was showing.
+        setState((s) => ({ wants: s.wants, loading: false, error: loadProblem('wantlist', err) }))
+      },
     )
   }, [accountId])
   return state

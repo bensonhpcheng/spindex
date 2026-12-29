@@ -45,10 +45,7 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 })
 
-/**
- * Firestore web persistence is only supported on Chrome, Safari and Firefox
- * (SPEC §4.2). Detect rather than fail silently — T-05 surfaces this to the user.
- */
-export function persistenceSupported(userAgent = navigator.userAgent): boolean {
-  return /chrome|crios|safari|firefox|fxios/i.test(userAgent) && !/edg\/|opr\//i.test(userAgent)
+/** The offline copy needs IndexedDB. Ask for that, not for a browser by name: Edge has it too. */
+export function persistenceSupported(): boolean {
+  return typeof indexedDB !== 'undefined'
 }

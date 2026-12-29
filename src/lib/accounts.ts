@@ -279,40 +279,69 @@ export async function snapshotLocalCollection(accountId: string): Promise<LocalR
   }))
 }
 
+/** Vinyl and CD of one album are two copies, as everywhere else in the app. */
+const copyKey = (r: DocumentData) =>
+  [matchKey(r.artist ?? ''), matchKey(r.title ?? ''), r.format ?? 'vinyl'].join('\u0000')
+
+/** Refused is an error. No answer yet is not: the write is queued on this device and will go. */
+function saved(commit: Promise<void>, ms = 10_000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let waited = false
+    const timer = setTimeout(() => {
+      waited = true
+      resolve()
+    }, ms)
+    commit.then(resolve, (err) => {
+      clearTimeout(timer)
+      if (waited) reportSyncError('Some records from this device could not be copied.', err)
+      else reject(err)
+    })
+  })
+}
+
 export async function copyIntoAccount(accountId: string, items: LocalRecord[]): Promise<number> {
   if (items.length === 0) return 0
   // Skip records the collection already has (e.g. the same sheet imported on
   // both devices), so switching never doubles the shelf.
   const existing = await getDocs(recordsRef(accountId))
-  const owned = new Set(
-    existing.docs.map(
-      (d) => `${matchKey(d.get('artist') ?? '')}\u0000${matchKey(d.get('title') ?? '')}`,
-    ),
-  )
-  items = items.filter(
-    ({ data }) => !owned.has(`${matchKey(data.artist ?? '')}\u0000${matchKey(data.title ?? '')}`),
-  )
+  const owned = new Set(existing.docs.map((d) => copyKey(d.data())))
+  items = items.filter(({ data }) => !owned.has(copyKey(data)))
   if (items.length === 0) return 0
   const target = await getDocs(membersRef(accountId))
   const byName = new Map(target.docs.map((d) => [String(d.get('name')).toLowerCase(), d.id]))
   const fallback = target.docs[0]?.id ?? ''
-  for (let start = 0; start < items.length; start += 450) {
+  const write = async (some: readonly LocalRecord[]) => {
     const batch = writeBatch(db)
-    for (const { data, ownerName } of items.slice(start, start + 450)) {
+    for (const { data, ownerName } of some) {
       batch.set(doc(recordsRef(accountId)), {
         ...data,
         ownerMemberId: byName.get(ownerName.toLowerCase()) ?? fallback,
         updatedAt: serverTimestamp(),
       })
     }
-    void batch
-      .commit()
-      .catch((err) =>
-        reportSyncError(
-          'Some records from this device could not be copied. Please try again.',
-          err,
-        ),
-      )
+    await saved(batch.commit())
   }
-  return items.length
+  // This device's old shelf is out of reach after the switch, so count what arrived. A batch
+  // is all or nothing: if one is refused, try its records singly so one can't sink the rest.
+  let copied = 0
+  let refusal: unknown = null
+  for (let start = 0; start < items.length; start += 450) {
+    const some = items.slice(start, start + 450)
+    try {
+      await write(some)
+      copied += some.length
+    } catch {
+      for (const result of await Promise.allSettled(some.map((item) => write([item])))) {
+        if (result.status === 'fulfilled') copied++
+        else refusal = result.reason
+      }
+    }
+  }
+  if (copied < items.length) {
+    reportSyncError(
+      `${items.length - copied} of ${items.length} records from this device could not be copied.`,
+      refusal,
+    )
+  }
+  return copied
 }

@@ -41,12 +41,12 @@ export default function AutoCovers() {
   const { records, loading } = useRecords()
   const online = useOnline()
   const tried = useRef(new Set<string>())
-  const editionsDone = useRef(false)
+  const editionsDone = useRef<string | null>(null)
 
-  // 1. Editions: once per session, for records saved before editions existed.
+  // 1. Editions: once per shelf and session, for records saved before editions existed.
   useEffect(() => {
-    if (!accountId || loading || editionsDone.current) return
-    editionsDone.current = true
+    if (!accountId || loading || editionsDone.current === accountId) return
+    editionsDone.current = accountId
     const updates = records
       .filter((r) => r.edition === undefined)
       .map((r) => ({ id: r.id, edition: editionFromRecord(r.title, r.notes) }))

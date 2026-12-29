@@ -11,6 +11,8 @@ interface SleeveProps {
   lookup?: boolean
   /** Show the vinyl disc behind the sleeve (slides out on hover/focus). */
   disc?: boolean
+  /** Read the cover out. Only where it is the subject: beside its own title it's an echo. */
+  describe?: boolean
   size?: 'sm' | 'md' | 'lg'
   /** Disc label colour — the owner's member colour ties the record to its owner. */
   labelColor?: string
@@ -28,6 +30,7 @@ export default function Sleeve({
   title,
   coverUrl,
   disc = false,
+  describe = false,
   size = 'md',
   labelColor,
   format = 'vinyl',
@@ -58,7 +61,7 @@ export default function Sleeve({
         {showCover ? (
           <img
             src={src!}
-            alt={`${title} by ${artist}`}
+            alt={describe ? `Cover of ${title} by ${artist}` : ''}
             loading="lazy"
             decoding="async"
             onError={() => setCoverFailed(true)}

@@ -17,6 +17,25 @@ Severity:
 
 ---
 
+## Status (verdicts, 29 December 2026, ADR-063)
+
+| Finding | Verdict |
+|---|---|
+| H1, H4, H5, H6, H7, M1, M2, M9, M11, M12, M16, L6, L7, L8, L10 | **Fixed** |
+| M10 | **Fixed in part:** editions are filled in again after switching shelves. The restart is harmless; misses are remembered. |
+| M17 | **Fixed in part:** tests for the merge and for title matching. Page flows are still open. |
+| H9 | **Fixed in part:** `react-router`, `websocket-driver` and `protobufjs` updated. `@grpc/grpc-js` needs Firebase 13; it is the Node build and does not ship to the browser. |
+| L1 | **Open, next:** confirmed. Moving to a prompted update has to be done so that copies already installed don't get stuck on the old version. |
+| M3, M4, M15, M18, L2, L3, L5, L9, L12 | **Open:** worth doing, small effect today. |
+| M5, M6, M14 | **Open:** need a rules change, which the owner publishes by hand. Batch them into one. |
+| H2 | **Accepted risk:** App Check needs reCAPTCHA set up by the owner. Revisit if the link spreads beyond people they know. |
+| H3, M8, L4 | **Accepted risk:** ADR-056 chose per-device tokens, removed on sign-out. A CSP would be a good addition. |
+| H8 | **Declined:** fewer cached covers means blank sleeves in a shop. Storage is requested as persistent, and the cover cache is purged first on a quota error. |
+| M7 | **Declined for now:** clearing the cache on sign-out can also drop saves that haven't been sent yet. |
+| M13, L11 | **No action needed**, as the finding itself says. |
+
+---
+
 ## Summary
 
 Spindex is a carefully constrained offline-first PWA. Firestore rules are deny-by-default, Discogs and Spotify secrets stay on the device, writes are fire-and-forget so a shop with no signal still works, and the library tests are strong. The main risks are around **account merge**, **anonymous quota**, **token storage**, **silent listener failures**, and **import/matching heuristics** that can mis-file a record.

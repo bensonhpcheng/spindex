@@ -23,6 +23,8 @@ Project name **Spindex**. Vinyl-first, format-aware.
 
 ## 2. Architecture
 
+> **Superseded in part by ADR-056:** there is no Cloudflare Worker. The browser calls Discogs directly with a personal token kept on the device. Worker references below are history.
+
 ```
 ┌─────────────────────┐
 │  PWA (GitHub Pages) │  ← app shell + service worker + offline cache

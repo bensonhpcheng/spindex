@@ -57,6 +57,7 @@ export default function RecordDetail() {
             coverUrl={record.coverUrl}
             format={record.format}
             disc
+            describe
             size="lg"
             labelColor={owner?.color}
           />

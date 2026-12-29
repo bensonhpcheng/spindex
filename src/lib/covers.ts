@@ -1,4 +1,4 @@
-import { coreTitle, detectEdition, matchKey } from './records'
+import { coreTitle, detectEdition, matchKey, titleFit } from './records'
 import type { Edition, Format } from './records'
 
 export { coreTitle }
@@ -125,9 +125,7 @@ export function pickBest(
         ? 4 // the plain album beats "(Super Deluxe)"
         : ct === t
           ? 3
-          : ct.startsWith(t) || t.startsWith(ct)
-            ? 2
-            : 0
+          : titleFit(c.title, title)
     // A reissue prefers the remastered/deluxe artwork when the catalogue has it.
     const score =
       base && want === 'reissue' && detectEdition(c.title) === 'reissue' ? base + 0.5 : base

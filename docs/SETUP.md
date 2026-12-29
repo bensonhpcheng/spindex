@@ -228,147 +228,22 @@ If any are missing, the workflow fails at **Check Firebase config variables** ra
 
 ---
 
-## 4. Discogs — API application
+## 4. Discogs — a personal token on each device (ADR-056)
 
-Needed for T-07.
+Optional: better pressing matches, shop exclusives and prices.
 
-### 4.1 Register
+1. Sign in at <https://www.discogs.com/settings/developers> and choose **Generate new token**
+2. In Spindex: **Settings → Connections → Discogs**, paste it, **Connect**
 
-1. Create a Discogs account if you don't have one
-2. Go to <https://www.discogs.com/settings/developers>
-3. Click **Create an Application**
-4. Fill in:
-   - **Application name:** `Spindex`
-   - **Description:** `Personal record collection tracker`
-   - **Homepage / callback:** `https://bensonhpcheng.github.io/spindex/`
-5. Save
+The browser calls `api.discogs.com` directly. The token stays on that device, is sent only to Discogs, and is removed on sign-out. Never put it in the repo, a repo variable or `.env`: everything there ends up public.
 
-You now have a **Consumer Key** and **Consumer Secret**. These are what the Worker uses.
-
-> **Use the Consumer Key + Secret, not the Personal Access Token.** Key+secret gives read-only access to public data without tying app traffic to your personal account. The personal token authenticates as *you*, which is both unnecessary and a liability for a multi-user app.
-
-> **Do not fill out Seller Settings.** It is the only way to unlock the `price_suggestions` endpoint, and that endpoint is deliberately rejected in ADR-028 — it returns Restricted Data that may not be served to third-party users.
-
-### 4.2 Test your credentials
-
-```bash
-curl -s -H "User-Agent: Spindex/0.1 +https://github.com/bensonhpcheng/spindex" \
-  "https://api.discogs.com/releases/249504?key=YOUR_KEY&secret=YOUR_SECRET" \
-  | head -c 400
-```
-
-You should get JSON for *Never Gonna Give You Up*. Check the price fields specifically:
-
-```bash
-curl -s -H "User-Agent: Spindex/0.1 +https://github.com/bensonhpcheng/spindex" \
-  "https://api.discogs.com/releases/249504?key=YOUR_KEY&secret=YOUR_SECRET" \
-  | python3 -c "import json,sys; d=json.load(sys.stdin); print('lowest_price:', d.get('lowest_price')); print('num_for_sale:', d.get('num_for_sale'))"
-```
-
-These two fields are the *entire* basis of T-13. If they come back `None`, the release has no active listings — try a more common release.
-
-Inspect your rate-limit headers:
-
-```bash
-curl -s -D - -o /dev/null \
-  -H "User-Agent: Spindex/0.1 +https://github.com/bensonhpcheng/spindex" \
-  "https://api.discogs.com/releases/249504?key=YOUR_KEY&secret=YOUR_SECRET" \
-  | grep -i ratelimit
-```
-
-You should see `X-Discogs-Ratelimit`, `X-Discogs-Ratelimit-Used`, `X-Discogs-Ratelimit-Remaining`. **The queue in T-07 reads these — they are not optional telemetry.**
-
-> The `User-Agent` header is **mandatory** on every request. Requests without a unique one are throttled harder or rejected.
-
-**Verify:** all three curl commands return data, and the ratelimit headers are present.
+> **Do not fill out Seller Settings.** It is the only way to unlock the `price_suggestions` endpoint, which ADR-028 rejects.
 
 ---
 
-## 5. Cloudflare Workers
+## 5. Cloudflare Workers — not used
 
-Needed for T-06.
-
-### 5.1 Account and CLI
-
-1. Sign up at <https://dash.cloudflare.com/sign-up> — free, no card
-2. Verify your email
-
-```bash
-npm install -g wrangler
-wrangler login      # opens a browser to authorize
-wrangler whoami     # confirms account
-```
-
-### 5.2 Create the Worker
-
-```bash
-cd ~/code                      # or wherever you keep projects
-npm create cloudflare@latest spindex-worker
-```
-
-Answer the prompts:
-- **Template:** Hello World Worker
-- **Language:** TypeScript
-- **Deploy now?** No — deploy after secrets are set
-
-```bash
-cd spindex-worker
-```
-
-### 5.3 Set secrets
-
-Never put these in `wrangler.toml`. `wrangler secret` stores them encrypted server-side.
-
-```bash
-wrangler secret put DISCOGS_CONSUMER_KEY
-# paste the key when prompted, press Enter
-
-wrangler secret put DISCOGS_CONSUMER_SECRET
-# paste the secret
-
-# The whole service-account JSON as one secret:
-wrangler secret put FIREBASE_SERVICE_ACCOUNT < ~/.spindex-secrets/service-account.json
-```
-
-Confirm:
-
-```bash
-wrangler secret list
-```
-
-You should see three names and **no values** — that is correct behaviour.
-
-### 5.4 Non-secret config
-
-In `wrangler.toml` (safe to commit):
-
-```toml
-name = "spindex-worker"
-main = "src/index.ts"
-compatibility_date = "2026-08-05"
-
-[vars]
-ALLOWED_ORIGIN = "https://bensonhpcheng.github.io"
-DISCOGS_USER_AGENT = "Spindex/0.1 +https://github.com/bensonhpcheng/spindex"
-
-# Guardrail: fail fast rather than silently approaching the free-tier ceiling
-[limits]
-cpu_ms = 10
-```
-
-### 5.5 Deploy
-
-```bash
-wrangler deploy
-```
-
-Note the `*.workers.dev` URL it prints — that is your API base.
-
-```bash
-curl https://spindex-worker.<your-subdomain>.workers.dev/health
-```
-
-**Verify:** `wrangler secret list` shows three secrets, `wrangler deploy` succeeds, and the Cloudflare dashboard shows **Workers Free** with no payment method.
+Earlier plans put a Worker between the app and Discogs. ADR-056 dropped it. There is nothing to set up, and §2.7 can be skipped too.
 
 ---
 

@@ -13,7 +13,7 @@ export default function Store() {
   const { accountId } = useAuth()
   const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
-  const { wants, loading: wantsLoading } = useWants(accountId)
+  const { wants, loading: wantsLoading, error: wantsError } = useWants(accountId)
 
   useEffect(() => {
     document.body.classList.add('store')
@@ -37,7 +37,12 @@ export default function Store() {
         prices
       />
       <h3>Wantlist{wants.length > 0 && ` · ${wants.length}`}</h3>
-      {!wantsLoading && (
+      {wantsError && (
+        <p className="error" role="alert">
+          {wantsError}
+        </p>
+      )}
+      {!wantsLoading && !(wantsError && wants.length === 0) && (
         <Wantlist accountId={accountId} wants={wants} records={records} members={members} />
       )}
     </section>

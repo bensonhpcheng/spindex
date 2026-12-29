@@ -1,4 +1,6 @@
-import { coreTitle, matchKey } from './records'
+import { coreTitle, matchKey, sameAlbumTitle } from './records'
+
+export { sameAlbumTitle }
 import type { CollectionRecord } from './records'
 
 /**
@@ -219,22 +221,6 @@ export function ownsAlbum(
     if (matchKey(r.artist) !== a) return false
     return sameAlbumTitle(coreTitle(r.title), t)
   })
-}
-
-/** Words that name an edition, not a different album. */
-const EDITION =
-  /^(deluxe|remaster(ed)?|\d+(st|nd|rd|th)? anniversary|anniversary|expanded|super deluxe|special|edition|legacy|collector s|double lp|lp|box set)\b/
-
-/**
- * "All Things Must Pass 50th Anniversary" is All Things Must Pass, but
- * "Led Zeppelin II" is not Led Zeppelin: a longer title only matches when the
- * extra words name an edition.
- */
-export function sameAlbumTitle(a: string, b: string): boolean {
-  if (a === b) return true
-  const [short, long] = a.length < b.length ? [a, b] : [b, a]
-  if (!short || !long.startsWith(`${short} `)) return false
-  return EDITION.test(long.slice(short.length + 1))
 }
 
 export const insightKey = (artist: string, album: string) => albumKey(artist, album)

@@ -67,9 +67,9 @@ export default function BuyNext() {
   const { user, accountId } = useAuth()
   const { members } = useMembers(accountId)
   const { records } = useRecords()
-  const { docs, loading } = useListening(accountId)
+  const { docs, loading, error: listeningError } = useListening(accountId)
 
-  const { wants, loading: wantsLoading } = useWants(accountId)
+  const { wants, loading: wantsLoading, error: wantsError } = useWants(accountId)
   const [params, setParams] = useSearchParams()
   const asked = params.get('tab')
   const tab = asked === 'wants' || asked === 'spotify' ? asked : 'ideas'
@@ -198,8 +198,14 @@ export default function BuyNext() {
           <Icon name="bag" size={16} /> Store mode
         </Link>
       </div>
+      {(tab === 'wants' ? wantsError : tab === 'ideas' && listeningError) && (
+        <p className="error" role="alert">
+          {tab === 'wants' ? wantsError : listeningError}
+        </p>
+      )}
       {tab === 'wants' ? (
-        !wantsLoading && (
+        !wantsLoading &&
+        !(wantsError && wants.length === 0) && (
           <Wantlist accountId={accountId} wants={wants} records={records} members={members} />
         )
       ) : tab === 'spotify' ? (
@@ -228,7 +234,7 @@ export default function BuyNext() {
             </div>
           )}
 
-          {!data && (
+          {!data && !listeningError && (
             <div className="import-start">
               <p>
                 Upload your Spotify data and Spindex ranks the albums you play most that

@@ -163,7 +163,7 @@ export function suggestOwner(note: string, members: Member[], defaultMemberId: s
   for (const m of members) {
     if (m.id === defaultMemberId) continue
     const name = matchKey(m.name)
-    if (name && new RegExp(`(^| )${name}`).test(words)) return m.id
+    if (name && new RegExp(`(^| )${name}s?( |$)`).test(words)) return m.id
   }
   return defaultMemberId
 }
