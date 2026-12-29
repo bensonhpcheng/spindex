@@ -20,7 +20,7 @@ export default function Home() {
   const { accountId } = useAuth()
   const { records, loading } = useRecords()
   const { members } = useMembers(accountId)
-  const { wants } = useWants(accountId)
+  const { wants, error: wantsError } = useWants(accountId)
 
   if (loading) {
     return (
@@ -38,6 +38,11 @@ export default function Home() {
 
   return (
     <section className="home">
+      {wantsError && (
+        <p className="error" role="alert">
+          {wantsError}
+        </p>
+      )}
       <div className="hero">
         <h2 className="hero-title">Do I own this?</h2>
         <OwnCheck

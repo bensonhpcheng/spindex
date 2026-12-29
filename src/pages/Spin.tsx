@@ -50,7 +50,7 @@ export default function Spin() {
   const { user, accountId } = useAuth()
   const { members } = useMembers(accountId)
   const { records, loading } = useRecords()
-  const { docs: listening } = useListening(accountId)
+  const { docs: listening, error: listeningError } = useListening(accountId)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState<Toast | null>(null)
   const [memberId, setMemberIdState] = useState(() => localStorage.getItem('spindex.spinMember'))
@@ -98,6 +98,13 @@ export default function Spin() {
   }
 
   if (!accountId || loading) return null
+  if (listeningError) {
+    return (
+      <p className="error" role="alert">
+        {listeningError}
+      </p>
+    )
+  }
 
   const tile = (r: CollectionRecord) => (
     <li key={r.id}>
