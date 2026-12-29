@@ -29,6 +29,7 @@ import {
   resolveAccountId,
   snapshotLocalCollection,
 } from './accounts'
+import { deleteAccount } from './deleteAccount'
 import { disconnectDiscogs } from './discogs'
 import { disconnectSpotify } from './spotifyApi'
 import { copyWants, snapshotWants } from './wantsStore'
@@ -58,6 +59,8 @@ interface AuthState {
   signInWithEmail: (email: string, password: string) => Promise<void>
   registerWithEmail: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  /** ADR-066: this person's own shelf and login. Resolves a message if it couldn't. */
+  deleteMyAccount: () => Promise<string | null>
   /**
    * ADR-042: upgrade the silent (anonymous) account to a Google one, keeping
    * the same uid — and so the same collection. Resolves 'exists' when that
@@ -187,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         disconnectSpotify()
         disconnectDiscogs()
       },
+      deleteMyAccount: () => deleteAccount(accountId),
       async linkGoogle(idToken) {
         setError(null)
         const current = auth.currentUser

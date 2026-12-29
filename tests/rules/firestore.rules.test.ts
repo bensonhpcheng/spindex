@@ -164,8 +164,19 @@ describe('account document integrity', () => {
     )
   })
 
-  it('cannot delete an account document', async () => {
-    await assertFails(deleteDoc(doc(aliceDb(), 'accounts', ALICE)))
+  it('only its owner can delete an account, and everything in it (ADR-066)', async () => {
+    await assertFails(deleteDoc(doc(bobDb(), 'accounts', ALICE)))
+    await assertSucceeds(deleteDoc(doc(aliceDb(), 'accounts', ALICE)))
+    for (const part of [
+      'records',
+      'plays',
+      'listening',
+      'wishlist',
+      'invites',
+      'access',
+      'members',
+    ])
+      await assertSucceeds(deleteDoc(doc(aliceDb(), 'accounts', ALICE, part, 'x')))
   })
 })
 
@@ -260,6 +271,64 @@ describe('record and member shape limits', () => {
         createdAt: serverTimestamp(),
       }),
     )
+  })
+})
+
+describe('covers (ADR-066)', () => {
+  const at = (id: string) => doc(aliceDb(), 'accounts', ALICE, 'records', id)
+  const base = { artist: 'A', title: 'B', ownerMemberId: 'member-1' }
+
+  it('takes a link, a photo as large as the app makes, generated art, or none', async () => {
+    const good = [
+      'https://example.com/a.jpg',
+      'generated',
+      null,
+      'data:image/png;base64,AAAA',
+      'data:image/webp;base64,AAAA',
+      'data:image/jpeg;base64,'.padEnd(180_000, 'A'),
+    ]
+    for (const coverUrl of good) {
+      await assertSucceeds(setDoc(at('new'), { ...base, coverUrl }))
+      await assertSucceeds(updateDoc(at('record-1'), { coverUrl }))
+    }
+    await assertSucceeds(setDoc(at('none'), base))
+  })
+
+  it('refuses anything else', async () => {
+    const bad = [
+      'javascript:alert(1)',
+      'http://example.com/a.jpg',
+      'x',
+      '',
+      5,
+      'data:text/html;base64,AAAA',
+      'data:image/svg+xml;base64,AAAA',
+      'https://'.padEnd(2049, 'a'),
+      'data:image/jpeg;base64,'.padEnd(180_001, 'A'),
+    ]
+    for (const coverUrl of bad) {
+      await assertFails(setDoc(at('new'), { ...base, coverUrl }))
+      await assertFails(updateDoc(at('record-1'), { coverUrl }))
+      await assertFails(
+        setDoc(doc(aliceDb(), 'accounts', ALICE, 'wishlist', 'w'), {
+          artist: 'A',
+          title: 'B',
+          coverUrl,
+        }),
+      )
+    }
+  })
+
+  it('still lets an older record with such a cover be edited or fixed', async () => {
+    await testEnv.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'accounts', ALICE, 'records', 'old'), {
+        ...base,
+        coverUrl: 'http://example.com/a.jpg',
+      }),
+    )
+    await assertSucceeds(updateDoc(at('old'), { title: 'C' }))
+    await assertFails(updateDoc(at('old'), { coverUrl: 'http://example.com/b.jpg' }))
+    await assertSucceeds(updateDoc(at('old'), { coverUrl: null }))
   })
 })
 
@@ -497,5 +566,57 @@ describe('sharing one collection (ADR-048)', () => {
     await assertFails(
       setDoc(doc(google(BOB), 'accounts', ALICE, 'invites', 'zzzzzzzzzzzzzzzzzzzzzzzz'), invite()),
     )
+  })
+
+  it('a link is used up by joining, whatever the client does (ADR-066)', async () => {
+    await assertSucceeds(setDoc(doc(aliceDb(), 'accounts', ALICE, 'invites', CODE), invite()))
+    await assertFails(
+      setDoc(doc(google(BOB), 'accounts', ALICE, 'access', BOB), {
+        inviteCode: CODE,
+        memberId: 'member-1',
+        name: 'Bob',
+        joinedAt: serverTimestamp(),
+      }),
+    )
+    await assertSucceeds(join(google(BOB)))
+  })
+
+  it('someone who joined changes only their own label (ADR-066)', async () => {
+    await testEnv.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'accounts', ALICE, 'members', 'member-2'), {
+        name: 'Alice',
+        color: '#3d8fd1',
+        authUid: null,
+        createdAt: new Date(),
+      }),
+    )
+    await assertSucceeds(setDoc(doc(aliceDb(), 'accounts', ALICE, 'invites', CODE), invite()))
+    await assertSucceeds(join(google(BOB)))
+    const label = (id: string) => doc(google(BOB), 'accounts', ALICE, 'members', id)
+    await assertSucceeds(updateDoc(label('member-1'), { authUid: BOB }))
+    await assertSucceeds(updateDoc(label('member-1'), { name: 'Bobby', color: '#e8a33d' }))
+    await assertFails(updateDoc(label('member-1'), { authUid: 'someone-else' }))
+    await assertFails(updateDoc(label('member-1'), { createdAt: new Date() }))
+    await assertFails(updateDoc(label('member-2'), { name: 'Renamed' }))
+    await assertFails(updateDoc(label('member-2'), { authUid: BOB }))
+    await assertFails(deleteDoc(label('member-2')))
+    await assertFails(setDoc(label('member-3'), { name: 'New', color: '#e8a33d', authUid: null }))
+    // Leaving: they sign themselves off the label. The owner may change any.
+    await assertSucceeds(updateDoc(label('member-1'), { authUid: null }))
+    await assertSucceeds(
+      updateDoc(doc(aliceDb(), 'accounts', ALICE, 'members', 'member-1'), { name: 'Bob' }),
+    )
+  })
+
+  it('a pointer needs real access, and goes when the owner removes someone (ADR-066)', async () => {
+    const pointer = (db: ReturnType<typeof google>) => doc(db, 'users', BOB)
+    await assertFails(
+      setDoc(pointer(google(BOB)), { accountId: ALICE, joinedAt: serverTimestamp() }),
+    )
+    await assertSucceeds(setDoc(doc(aliceDb(), 'accounts', ALICE, 'invites', CODE), invite()))
+    await assertSucceeds(join(google(BOB)))
+    await assertFails(deleteDoc(pointer(google('carol-uid'))))
+    await assertSucceeds(deleteDoc(doc(aliceDb(), 'accounts', ALICE, 'access', BOB)))
+    await assertSucceeds(deleteDoc(pointer(aliceDb())))
   })
 })

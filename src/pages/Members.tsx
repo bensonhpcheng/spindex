@@ -4,6 +4,7 @@ import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
 import { addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
+import DeleteAccount from '../components/DeleteAccount'
 import SyncCard from '../components/SyncCard'
 import SharingCard from '../components/SharingCard'
 import DeviceCheck from '../components/DeviceCheck'
@@ -19,12 +20,13 @@ export default function Members() {
       {/* Outside the part that waits for a shelf: switching shelves mustn't lose its message. */}
       <SyncCard />
       <ShelfSettings />
+      <DeleteAccount />
     </section>
   )
 }
 
 function ShelfSettings() {
-  const { accountId } = useAuth()
+  const { user, accountId, joined } = useAuth()
   const { members, loading } = useMembers(accountId)
 
   const [newName, setNewName] = useState('')
@@ -35,6 +37,8 @@ function ShelfSettings() {
   if (!accountId) return null
   if (loading) return <p>Loading members…</p>
 
+  // ADR-066: someone who joined looks after their own label only.
+  const editable = joined ? members.filter((m) => m.authUid === user?.uid) : members
   const names = members.map((m) => m.name)
   const usedColors = members.map((m) => m.color)
 
@@ -69,14 +73,15 @@ function ShelfSettings() {
     <>
       <SharingCard members={members} />
 
-      <h3>Owner labels</h3>
+      <h3>{joined ? 'Your label' : 'Owner labels'}</h3>
       <p className="muted">
-        Who each record belongs to. A label only signs in if you invite it under Share this shelf.
-        With one label, owners stay hidden everywhere.
+        {joined
+          ? 'How your records are marked on this shelf. The other labels belong to its owner.'
+          : 'Who each record belongs to. A label only signs in if you invite it under Share this shelf. With one label, owners stay hidden everywhere.'}
       </p>
 
       <ul className="members">
-        {members.map((member) => (
+        {editable.map((member) => (
           <li key={member.id}>
             <span className="chip" style={{ background: member.color }} aria-hidden="true" />
 
@@ -106,9 +111,11 @@ function ShelfSettings() {
                 >
                   Rename
                 </button>
-                <button type="button" onClick={() => void onDelete(member.id, member.name)}>
-                  Delete
-                </button>
+                {!joined && (
+                  <button type="button" onClick={() => void onDelete(member.id, member.name)}>
+                    Delete
+                  </button>
+                )}
               </>
             )}
 
@@ -129,13 +136,15 @@ function ShelfSettings() {
         ))}
       </ul>
 
-      <form onSubmit={onAdd}>
-        <label>
-          Add a label
-          <input value={newName} onChange={(e) => setNewName(e.target.value)} />
-        </label>
-        <button type="submit">Add</button>
-      </form>
+      {!joined && (
+        <form onSubmit={onAdd}>
+          <label>
+            Add a label
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </label>
+          <button type="submit">Add</button>
+        </form>
+      )}
 
       {message && (
         <p role="alert" className="error">

@@ -26,8 +26,8 @@ Severity:
 | M17 | **Fixed in part:** tests for the merge, title matching, shelf search, record page and import preview. Add, Buy and Spin are still open. |
 | H9 | **Fixed in part:** `react-router`, `websocket-driver` and `protobufjs` updated. `@grpc/grpc-js` needs Firebase 13; it is the Node build and does not ship to the browser. |
 | M3, M4, M18, L2, L3, L5, L9, L12 | **Open:** worth doing, small effect today. |
-| M5, M6, M14 | **Open:** need a rules change, which the owner publishes by hand. Batch them into one. |
-| H2 | **Accepted risk:** App Check needs reCAPTCHA set up by the owner. Revisit if the link spreads beyond people they know. |
+| M5, M6, M14 | **Fixed** (ADR-066), once the owner publishes the rules. M5: list items are still only counted. M14: people who joined can still delete records, by design. |
+| H2 | **Accepted risk:** App Check needs reCAPTCHA set up by the owner. **Needed before a public launch.** |
 | H3, M8, L4 | **Accepted risk:** ADR-056 chose per-device tokens, removed on sign-out. The CSP (ADR-065) limits where a token could be sent. |
 | H8 | **Declined:** fewer cached covers means blank sleeves in a shop. Storage is requested as persistent, and the cover cache is purged first on a quota error. |
 | M7 | **Declined for now:** clearing the cache on sign-out can also drop saves that haven't been sent yet. |

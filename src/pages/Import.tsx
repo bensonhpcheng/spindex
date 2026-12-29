@@ -14,7 +14,7 @@ import { useHoldUpdate } from '../lib/updateHold'
 
 /** ADR-040: bring the existing Google Sheet log in, with an owner label per record. */
 export default function Import() {
-  const { accountId } = useAuth()
+  const { accountId, joined } = useAuth()
   const { members } = useMembers(accountId)
   const { records, loading: recordsLoading } = useRecords()
   const navigate = useNavigate()
@@ -166,13 +166,18 @@ export default function Import() {
                     {m.name}
                   </span>
                 ))}
-                <input
-                  value={newLabel}
-                  onChange={(e) => setNewLabel(e.target.value)}
-                  placeholder="Add a name"
-                  aria-label="New owner label"
-                />
-                <button type="submit">Add</button>
+                {/* ADR-066: labels are the shelf owner's. */}
+                {!joined && (
+                  <>
+                    <input
+                      value={newLabel}
+                      onChange={(e) => setNewLabel(e.target.value)}
+                      placeholder="Add a name"
+                      aria-label="New owner label"
+                    />
+                    <button type="submit">Add</button>
+                  </>
+                )}
               </div>
               {labelError && <span className="field-error">{labelError}</span>}
             </form>

@@ -19,7 +19,7 @@ import type { User } from 'firebase/auth'
 import { db } from './firebase'
 import { reportSyncError } from './syncErrors'
 import { MEMBER_COLORS, defaultMemberName, nextMemberColor, personName } from './types'
-import { matchKey } from './records'
+import { acceptableCover, matchKey } from './records'
 
 /**
  * A user's *own* account ID is their uid; firestore.rules authorizes the owner
@@ -47,7 +47,19 @@ export async function resolveAccountId(user: User): Promise<string> {
   if (user.isAnonymous) return user.uid
   const snap = await getDoc(userRef(user.uid))
   const joined = snap.exists() ? (snap.get('accountId') as string | undefined) : undefined
-  const id = joined || user.uid
+  let id = joined || user.uid
+  if (joined && joined !== user.uid) {
+    // Removed by the owner: go back to their own shelf (ADR-066). Any other failure, such as
+    // being offline, says nothing about that.
+    const removed = await getDoc(doc(accessRef(joined), user.uid)).then(
+      (d) => !d.exists() && !d.metadata.fromCache,
+      (err: { code?: string }) => err.code === 'permission-denied',
+    )
+    if (removed) {
+      await forgetJoinedAccount(user.uid)
+      id = user.uid
+    }
+  }
   localStorage.setItem(cacheKey(user.uid), id)
   return id
 }
@@ -135,6 +147,8 @@ export async function removeAccess(accountId: string, uid: string, memberId: str
     await updateDoc(doc(membersRef(accountId), memberId), { authUid: null }).catch(() => undefined)
   }
   await deleteDoc(doc(accessRef(accountId), uid))
+  // Refused if they already moved on to another shelf, which is fine.
+  await deleteDoc(userRef(uid)).catch(() => undefined)
 }
 
 export async function forgetJoinedAccount(uid: string) {
@@ -315,6 +329,8 @@ export async function copyIntoAccount(accountId: string, items: LocalRecord[]): 
     for (const { data, ownerName } of some) {
       batch.set(doc(recordsRef(accountId)), {
         ...data,
+        // The rules refuse other kinds of cover; losing one beats losing the record.
+        ...('coverUrl' in data ? { coverUrl: acceptableCover(data.coverUrl) } : {}),
         ownerMemberId: byName.get(ownerName.toLowerCase()) ?? fallback,
         updatedAt: serverTimestamp(),
       })

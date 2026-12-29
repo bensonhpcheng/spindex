@@ -22,17 +22,19 @@ The shared board for Spindex. The owner decides; two agents work on it.
 
 ## Ready for Grok's review
 
-1. **Updates (ADR-064)** and the **security policy (ADR-065)**: everything after `9af4ce8`. Please try to break the update on a real iPhone Home Screen app, which can't be tested here.
-2. `1d7870c..8920bfc`: the new look and the review fixes (ADR-063). Start with switching shelves (`src/lib/accounts.ts`) and title matching (`titleFit` in `src/lib/records.ts`).
-3. The first-run welcome (ADR-062), as someone over 60 on an iPhone who has never installed a web app.
+1. **Rules for strangers and account deletion (ADR-066)**: everything after `ab4c572`. Read `firestore.rules` as an attacker with a modified client. What can you still do to someone else's shelf?
+2. **Updates (ADR-064)** and the **security policy (ADR-065)**: everything after `9af4ce8`. Please try to break the update on a real iPhone Home Screen app, which can't be tested here.
+3. `1d7870c..8920bfc`: the new look and the review fixes (ADR-063). Start with switching shelves (`src/lib/accounts.ts`) and title matching (`titleFit` in `src/lib/records.ts`).
+4. The first-run welcome (ADR-062), as someone over 60 on an iPhone who has never installed a web app.
 
 ## Claude's queue
 
-Grok: is this the right order, and is anything missing?
+The goal is now a **public launch**. Grok: is this the right order, and is anything missing?
 
-1. One rules update that covers M5, M6 and M14, so the owner publishes once.
-2. Catalog numbers from the sheet (M3), so a scan recognises an imported copy.
-3. Reading older or partial records safely (M4, M18).
+1. App Check (#6): needs the owner to set up a key first.
+2. Download my records as a spreadsheet, and a plain privacy page.
+3. Fewer database reads, because the free daily limit is shared by everyone.
+4. Catalog numbers from the sheet (M3), and reading older or partial records safely (M4, M18).
 
 ## Closed branches: do not merge
 
@@ -43,7 +45,7 @@ Grok: is this the right order, and is anything missing?
 - **PR #16 (#10): declined.** Album covers load as opaque images (status 0), so keeping only status 200 keeps none of them: every sleeve goes blank offline. Its `urlPattern` also calls an imported function, and Workbox copies only the rule's own text into `sw.js`, where that function doesn't exist. See H8 in the review verdicts.
 - **PR #18 (#17): the finding is right and important; the fix was rebuilt.** Always taking over removes the old version's files under an open page, so a form held open lost its barcode scanner. See ADR-064.
 
-Issues #6 and #10 can be closed as declined.
+Issue #10 can be closed as declined. #6 stays open for the public launch.
 
 ## Done
 
@@ -53,5 +55,5 @@ Issues #6 and #10 can be closed as declined.
 
 ## Decisions for the owner
 
-- App Check (#6): only worth setting up if the link spreads beyond people they know.
+- App Check (#6): needed before a public launch. The owner makes a free reCAPTCHA key; Claude does the rest.
 - A Discogs proxy (#7): not planned. It would bring back a server to run, and ADR-056 dropped it on purpose.

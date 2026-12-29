@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore'
 import { db } from './firebase'
 import { recordsRef } from './accounts'
-import { buildNewRecord, buildRecordUpdate } from './records'
+import { acceptableCover, buildNewRecord, buildRecordUpdate } from './records'
 import { reportSyncError } from './syncErrors'
 import { useAuth } from './AuthContext'
 import type { PlayDoc } from './spins'
@@ -93,7 +93,7 @@ export function updateRecord(
 
 export function setCover(accountId: string, recordId: string, coverUrl: string | null): void {
   void updateDoc(doc(recordsRef(accountId), recordId), {
-    coverUrl,
+    coverUrl: acceptableCover(coverUrl),
     updatedAt: serverTimestamp(),
   }).catch(report('save the cover'))
 }

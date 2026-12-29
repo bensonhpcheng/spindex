@@ -81,6 +81,7 @@ export default function SharingCard({ members }: { members: Member[] }) {
   async function invite(member: Member) {
     setBusy(member.id)
     setNote(null)
+    setLink(null) // an earlier link may be used up
     try {
       const code = await createInvite(accountId!, member.id, member.name, personName(user!))
       setLink({ memberId: member.id, url: inviteUrl(accountId!, code) })

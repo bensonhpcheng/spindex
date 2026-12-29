@@ -53,6 +53,23 @@ service cloud.firestore {
       return !(k in d) || d[k] == null || (d[k] is list && d[k].size() <= maxItems);
     }
 
+    // ADR-066: a cover is a link, a small photo, or the word for generated art.
+    // Mirrors acceptableCover in records.ts.
+    function coverOk(v) {
+      return v == null || v == 'generated'
+          || (v is string && v.size() <= 2048 && v[0:8] == 'https://')
+          || (v is string && v.size() <= 180000
+              && (v[0:22] == 'data:image/png;base64,'
+                  || v[0:23] == 'data:image/jpeg;base64,'
+                  || v[0:23] == 'data:image/webp;base64,'));
+    }
+    // An older record may hold a cover this no longer allows. Leaving it as it
+    // is must not block every other edit to that record.
+    function sameCover() {
+      return resource != null
+          && request.resource.data.get('coverUrl', null) == resource.data.get('coverUrl', null);
+    }
+
     function validRecord(d) {
       return d.keys().hasOnly([
                'artist', 'title', 'year', 'format', 'coverUrl', 'ownerMemberId', 'notes',
@@ -105,7 +122,7 @@ service cloud.firestore {
           && str(d.artist, 200) && str(d.title, 200) && d.title.size() > 0
           && (!('year' in d) || d.year == null || (d.year is int && d.year >= 1800 && d.year <= 2200))
           && (!('format' in d) || d.format == null || d.format in ['vinyl', 'cd', 'cassette'])
-          && optStr(d, 'coverUrl', 2048) && optStr(d, 'label', 300)
+          && coverOk(d.get('coverUrl', null)) && optStr(d, 'label', 300)
           && optStr(d, 'catalogNo', 100) && optStr(d, 'variant', 200)
           && optStr(d, 'discogsReleaseId', 32) && optStr(d, 'discogsMasterId', 32)
           && optStr(d, 'addedBy', 128) && optStr(d, 'notes', 2000)
@@ -148,18 +165,30 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['name', 'ownerAuthUid', 'createdAt'])
                     && str(request.resource.data.name, 100);
 
-      // Account deletion would orphan every subcollection document beneath it.
-      // Firestore does not cascade. Not offered in v1.
-      allow delete: if false;
+      // ADR-066: Settings → Delete my account. Firestore does not cascade, so
+      // the app deletes everything beneath it too (deleteAccount.ts).
+      allow delete: if ownsAccount(accountId);
 
       match /members/{memberId} {
-        allow read, delete: if hasAccess(accountId);
-        allow create, update: if hasAccess(accountId) && validMember(request.resource.data);
+        allow read: if hasAccess(accountId);
+        // ADR-066: labels are the owner's. Someone who joined may change only
+        // the one they were invited as, and sign only themselves in to it.
+        allow create, delete: if ownsAccount(accountId)
+                              && (request.method == 'delete' || validMember(request.resource.data));
+        allow update: if validMember(request.resource.data)
+                      && (ownsAccount(accountId)
+                          || (hasAccess(accountId)
+                              && get(/databases/$(database)/documents/accounts/$(accountId)/access/$(request.auth.uid)).data.memberId == memberId
+                              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'authUid'])
+                              && request.resource.data.get('authUid', null) in [null, request.auth.uid]));
       }
 
       match /records/{recordId} {
         allow read, delete: if hasAccess(accountId);
-        allow create, update: if hasAccess(accountId) && validRecord(request.resource.data);
+        allow create: if hasAccess(accountId) && validRecord(request.resource.data)
+                      && coverOk(request.resource.data.get('coverUrl', null));
+        allow update: if hasAccess(accountId) && validRecord(request.resource.data)
+                      && (sameCover() || coverOk(request.resource.data.get('coverUrl', null)));
       }
 
       match /plays/{playId} {
@@ -185,7 +214,9 @@ service cloud.firestore {
                       && str(request.resource.data.name, 60)
                       && request.resource.data.joinedAt == request.time
                       && validInviteFor(accountId, request.resource.data.inviteCode,
-                                        request.resource.data.memberId);
+                                        request.resource.data.memberId)
+                      // Using a link up is part of joining, or it would work again.
+                      && !existsAfter(/databases/$(database)/documents/accounts/$(accountId)/invites/$(request.resource.data.inviteCode));
       }
 
       // Invites: the document ID is the secret code. Anyone holding a code can
@@ -218,10 +249,14 @@ service cloud.firestore {
     // their own. Only they can see or change it; it grants nothing by itself
     // (the access document in that account does).
     match /users/{uid} {
-      allow read, delete: if isSignedIn() && request.auth.uid == uid;
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      // Also the owner of the collection it points at, when removing them.
+      allow delete: if isSignedIn()
+                    && (request.auth.uid == uid || resource.data.accountId == request.auth.uid);
       allow create, update: if isGoogleUser() && request.auth.uid == uid
                             && request.resource.data.keys().hasOnly(['accountId', 'joinedAt'])
                             && str(request.resource.data.accountId, 128)
+                            && existsAfter(/databases/$(database)/documents/accounts/$(request.resource.data.accountId)/access/$(uid))
                             && optTime(request.resource.data, 'joinedAt');
     }
 

@@ -313,6 +313,13 @@ Architectural decision records and their rationale.
   - *Copies already installed* can't be taught this, so `public/sw-takeover.js` asks each open page whether it handles updates. No answer means an old copy: take over at once, and it reloads itself. Can be deleted once every device has moved on.
   - *Not `skipWaiting` always:* it deletes the old version's files while an old page is still open, and the barcode scanner loads on demand.
 - **ADR-065 (Content-Security-Policy):** The built page lists the sites it may talk to, so injected code can't send a Discogs or Spotify token elsewhere. Pictures may come from any https site, because covers can be added by link. A new service needs adding to `src/lib/csp.ts`, and checking on the built page: the dev server doesn't have the policy.
+- **ADR-066 (Rules for strangers, and deleting an account) — amends ADR-048:** The app is heading for the public, so the rules now assume a modified client.
+  - *Invites:* joining must use the link up. Before, only the app did that, so a modified client could leave a link working for others.
+  - *Labels:* the shelf's owner manages them. Someone who joined may change only their own, and sign only themselves in to it. They can still add, edit and delete records: that is what sharing a shelf means, and the invite screen says so.
+  - *Covers:* the same three kinds the app accepts. A record that already holds something else can still be edited.
+  - *Removing someone* also removes their pointer to the shelf, and the app sends them back to their own.
+  - *Settings → Delete my account* removes the shelf, everything in it and the login (`src/lib/deleteAccount.ts`). It deletes the account document first, because older rules refuse that, so nothing is half deleted.
+  - *Not covered:* rules can't limit how many accounts or records a script makes. That needs App Check.
 
 ---
 
