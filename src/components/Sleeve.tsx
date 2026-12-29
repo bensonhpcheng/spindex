@@ -58,7 +58,7 @@ export default function Sleeve({
         {showCover ? (
           <img
             src={src!}
-            alt=""
+            alt={`${title} by ${artist}`}
             loading="lazy"
             decoding="async"
             onError={() => setCoverFailed(true)}
