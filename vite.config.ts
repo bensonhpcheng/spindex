@@ -2,6 +2,13 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
+import {
+  COVER_CACHE_MAX_AGE_SECONDS,
+  COVER_CACHE_MAX_ENTRIES,
+  COVER_CACHE_NAME,
+  COVER_CACHE_STATUSES,
+  shouldCacheCover,
+} from './src/lib/coverCache'
 
 /** Shown in Settings so two devices can be compared ("is this one up to date?"). */
 const version = (() => {
@@ -72,19 +79,18 @@ export default defineConfig({
           {
             // Cover art (Discogs / any future source). Cache-first: covers don't change.
             // Not Spotify's: their terms don't allow keeping it (ADR-059).
-            urlPattern: ({ request, url }) =>
-              request.destination === 'image' && !/(^|\.)(scdn\.co|spotifycdn\.com)$/.test(url.hostname),
+            urlPattern: ({ request, url }) => shouldCacheCover(request.destination, url.hostname),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'covers',
-              // Cross-origin covers are opaque; Chrome counts each as ~7 MB of quota,
+              cacheName: COVER_CACHE_NAME,
+              // Cross-origin covers are often opaque; Chrome counts each as ~7 MB of quota,
               // and that quota is shared with Firestore's offline copy.
               expiration: {
-                maxEntries: 300,
-                maxAgeSeconds: 60 * 60 * 24 * 90,
+                maxEntries: COVER_CACHE_MAX_ENTRIES,
+                maxAgeSeconds: COVER_CACHE_MAX_AGE_SECONDS,
                 purgeOnQuotaError: true,
               },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheableResponse: { statuses: [...COVER_CACHE_STATUSES] },
             },
           },
         ],
