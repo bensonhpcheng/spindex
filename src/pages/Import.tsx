@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useHoldUpdate } from '../lib/updateHold'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { addMember } from '../lib/accounts'
@@ -24,6 +25,8 @@ export default function Import() {
   const [includeOverride, setIncludeOverride] = useState<Record<number, boolean>>({})
   const [newLabel, setNewLabel] = useState('')
   const [labelError, setLabelError] = useState<string | null>(null)
+  // L1: the pasted sheet lives only in this page's state.
+  useHoldUpdate(Boolean(text) || Boolean(newLabel))
 
   const defaultMemberId = members[0]?.id ?? ''
   // Records are deliberately not a dependency after the first parse: once the

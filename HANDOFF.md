@@ -19,9 +19,8 @@ In this order, one PR each, branched from current `main`:
 1. **Content-Security-Policy, second try (#7, PR #13).** The idea is accepted; the policy as written breaks the app. Tested on the built page: it blocks `https://apis.google.com/js/api.js`, which Firebase loads for pop-up sign-in (every PC), and any cover added by link.
    - Add `https://apis.google.com` to `script-src`, and use `https:` in `img-src`.
    - Prove it on the built `dist`, in a browser: no `securitypolicyviolation` when that script, a cover from an unlisted host, and the barcode scanner's wasm load. A string check on the policy is not enough.
-2. **L1: an update must not reload the page while a form is being filled in.** Copies already installed run the `autoUpdate` client, which never tells a waiting worker to take over. Whatever replaces it must not leave them stuck on the old version; describe how in the PR.
-3. **M17: page tests** for shelf search, record detail and import preview.
-4. **M15: ESLint** with `react-hooks`, run in CI. Report what it finds; don't rewrite code to satisfy style rules.
+2. **M17: page tests** for shelf search, record detail and import preview.
+3. **M15: ESLint** with `react-hooks`, run in CI. Report what it finds; don't rewrite code to satisfy style rules.
 
 ## In Progress
 
@@ -29,7 +28,7 @@ _None._
 
 ## Ready for Claude Review
 
-_None._
+- **L1: an update must not reload while a form is dirty (#17).** The worker now skipWaiting and claims clients, so installed autoUpdate copies (which never send SKIP_WAITING) are not left on the old version. The page reloads only when no form is being filled in.
 
 ## Reviewed: do not merge
 

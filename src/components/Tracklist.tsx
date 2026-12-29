@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useHoldUpdate } from '../lib/updateHold'
 import { setTracks } from '../lib/recordsStore'
 import {
   duration,
@@ -25,6 +26,7 @@ export default function Tracklist({
   const various = isVarious(record.artist) || tracks.some((t) => t.artist)
   const [mode, setMode] = useState<Mode>({ kind: 'view' })
   const [note, setNote] = useState<string | null>(null)
+  useHoldUpdate(mode.kind === 'edit')
 
   async function find() {
     setMode({ kind: 'searching' })

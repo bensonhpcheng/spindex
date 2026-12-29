@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useHoldUpdate } from '../lib/updateHold'
 import Sleeve from './Sleeve'
 import AlbumSearch from './AlbumSearch'
 import PressingLookup from './PressingLookup'
@@ -69,6 +70,8 @@ export default function RecordForm({
   const filled = useRef<{ edition?: string; variant?: string }>({})
   const latestPick = useRef(0)
   const [yearLookup, setYearLookup] = useState(false)
+  // L1: an app update must not reload this page while the form has unsaved edits.
+  useHoldUpdate(JSON.stringify(values) !== JSON.stringify(initial) || pressing !== null)
 
   async function usePressing(p: Pressing) {
     const run = ++latestPick.current
