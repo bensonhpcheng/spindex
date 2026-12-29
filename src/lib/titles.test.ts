@@ -11,6 +11,10 @@ it('tells a sequel from the same album typed in short (ADR-063)', () => {
   for (const other of ['II', 'Vol. 2', '1967-1970', 'Live at the Hall', 'Part Two'])
     expect(titleFit(`Night Garden ${other}`, 'Night Garden')).toBe(0)
   expect(titleFit('Bad Animals', 'Bad')).toBe(0)
+  // Typed longer than the catalogue has it: a different album, not shorthand.
+  for (const other of ['Sessions', 'Disk 2', 'and Other Stories'])
+    expect(titleFit('Night Garden', `Night Garden ${other}`)).toBe(0)
+  expect(titleFit('Night Garden', 'Night Garden Deluxe Edition')).toBe(2)
   expect(bestTitle(['Tides of Home', 'Tides'], 'Tides', (t) => t)).toBe('Tides')
 })
 

@@ -5,12 +5,14 @@ import { useMembers } from '../lib/useMembers'
 import { addMember, deleteMember, recolorMember, renameMember } from '../lib/accounts'
 import { MEMBER_COLORS, validateMemberName } from '../lib/types'
 import DeleteAccount from '../components/DeleteAccount'
+import DownloadRecords from '../components/DownloadRecords'
 import SyncCard from '../components/SyncCard'
 import SharingCard from '../components/SharingCard'
 import DeviceCheck from '../components/DeviceCheck'
 import DiscogsCard from '../components/DiscogsCard'
 import SpotifyCard from '../components/SpotifyCard'
 import { TemplateDownload } from './Import'
+import { useHoldUpdate } from '../lib/updateHold'
 
 export default function Members() {
   return (
@@ -32,6 +34,7 @@ function ShelfSettings() {
   const [newName, setNewName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
+  useHoldUpdate(editingId !== null || newName.trim() !== '')
   const [message, setMessage] = useState<string | null>(null)
 
   if (!accountId) return null
@@ -164,6 +167,15 @@ function ShelfSettings() {
           Import from sheet
         </Link>
         <TemplateDownload ownerNames={members.map((m) => m.name)} />
+      </div>
+
+      <div className="settings-card">
+        <h3>Your copy</h3>
+        <p className="muted">
+          All your records and your wantlist as a spreadsheet. Opens in Excel, Numbers or Google
+          Sheets, and can be imported here again. Covers aren&rsquo;t in it.
+        </p>
+        <DownloadRecords />
       </div>
 
       <div className="settings-card">

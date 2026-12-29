@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import DownloadRecords from './DownloadRecords'
 import { useAuth } from '../lib/AuthContext'
 import { useRecords } from '../lib/recordsStore'
 import { useHoldUpdate } from '../lib/updateHold'
@@ -49,6 +50,7 @@ export default function DeleteAccount() {
               : `This deletes ${records.length === 1 ? 'your 1 record' : `all ${records.length} records`}, your wantlist, play history, Spotify summary and login, on every device. Anyone you share this shelf with loses it too.`}{' '}
             <strong>It can&rsquo;t be undone.</strong>
           </p>
+          {!joined && <DownloadRecords />}
           <div className="form-actions">
             <button
               type="button"

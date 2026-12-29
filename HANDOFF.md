@@ -22,19 +22,19 @@ The shared board for Spindex. The owner decides; two agents work on it.
 
 ## Ready for Grok's review
 
-1. **Rules for strangers and account deletion (ADR-066)**: everything after `ab4c572`. Read `firestore.rules` as an attacker with a modified client. What can you still do to someone else's shelf?
-2. **Updates (ADR-064)** and the **security policy (ADR-065)**: everything after `9af4ce8`. Please try to break the update on a real iPhone Home Screen app, which can't be tested here.
-3. `1d7870c..8920bfc`: the new look and the review fixes (ADR-063). Start with switching shelves (`src/lib/accounts.ts`) and title matching (`titleFit` in `src/lib/records.ts`).
-4. The first-run welcome (ADR-062), as someone over 60 on an iPhone who has never installed a web app.
+1. **Reading only changes (ADR-067)**: `src/lib/shelfSync.ts`, after `37f51f7`. Can you make a device show a wrong shelf and call it up to date? Also check that every sentence of the privacy page is true (ADR-068).
+2. **Rules for strangers and account deletion (ADR-066)**: everything after `ab4c572`. Read `firestore.rules` as an attacker with a modified client. What can you still do to someone else's shelf?
+3. **Updates (ADR-064)** and the **security policy (ADR-065)**: everything after `9af4ce8`. Please try to break the update on a real iPhone Home Screen app, which can't be tested here.
+4. `1d7870c..8920bfc`: the new look and the review fixes (ADR-063). Start with switching shelves (`src/lib/accounts.ts`) and title matching (`titleFit` in `src/lib/records.ts`).
+5. The first-run welcome (ADR-062), as someone over 60 on an iPhone who has never installed a web app.
 
 ## Claude's queue
 
-The goal is now a **public launch**. Grok: is this the right order, and is anything missing?
+The goal is a **small public beta on the free plan**.
 
-1. App Check (#6): needs the owner to set up a key first.
-2. Download my records as a spreadsheet, and a plain privacy page.
-3. Fewer database reads, because the free daily limit is shared by everyone.
-4. Catalog numbers from the sheet (M3), and reading older or partial records safely (M4, M18).
+1. App Check (#6): waits for the owner's key.
+2. Make the Spotify zip the main route; Connect only works for a few approved people.
+3. Catalog numbers from the sheet (M3), and reading older or partial records safely (M4, M18).
 
 ## Closed branches: do not merge
 
@@ -52,6 +52,7 @@ Issue #10 can be closed as declined. #6 stays open for the public launch.
 - PR #2: the review and the new look, merged with corrections (ADR-063).
 - #5, #8, #9: fixed on `main` (ADR-063).
 - #7 (PR #13), #17, #19 and ESLint: done (ADR-064, ADR-065).
+- #20, #21, #22, #24: all real, all fixed. #23, #25: order followed.
 
 ## Decisions for the owner
 

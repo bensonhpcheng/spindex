@@ -84,7 +84,11 @@ function Install({ onSkip }: { onSkip: () => void }) {
         <li>
           <span>
             Tap the <strong>Share</strong> button <Icon name="share" size={24} />
-            <small>Can&rsquo;t see it? Tap ••• first.</small>
+            <small>
+              A square with an arrow pointing up, at the bottom of the screen on an iPhone or the
+              top on an iPad. Can&rsquo;t see it? Tap the three dots (•••) next to the web address
+              first.
+            </small>
           </span>
         </li>
         <li>

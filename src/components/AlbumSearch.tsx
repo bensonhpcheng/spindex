@@ -54,7 +54,7 @@ export default function AlbumSearch({
           type="search"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search for the album to fill this in"
+          placeholder="Artist or album"
           aria-label="Search for an album"
           autoComplete="off"
           autoFocus={autoFocus}

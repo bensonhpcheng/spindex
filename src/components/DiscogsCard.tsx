@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { DiscogsRejected, connectDiscogs, disconnectDiscogs, discogsLogin } from '../lib/discogs'
+import { useHoldUpdate } from '../lib/updateHold'
 
 /** ADR-056: Settings → Discogs. The token stays in this browser. */
 export default function DiscogsCard() {
   const [login, setLogin] = useState(discogsLogin)
   const [token, setToken] = useState('')
+  useHoldUpdate(token !== '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

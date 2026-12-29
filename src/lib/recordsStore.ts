@@ -7,7 +7,6 @@ import {
   doc,
   getDocs,
   increment,
-  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -18,6 +17,7 @@ import {
 import { db } from './firebase'
 import { recordsRef } from './accounts'
 import { acceptableCover, buildNewRecord, buildRecordUpdate } from './records'
+import { watchShelf } from './shelfSync'
 import { reportSyncError } from './syncErrors'
 import { useAuth } from './AuthContext'
 import type { PlayDoc } from './spins'
@@ -29,6 +29,9 @@ import type { CollectionRecord, ImportExtras, RecordInput } from './records'
  * no signal would freeze the form forever. The local cache applies the write
  * immediately and onSnapshot reflects it; the SDK syncs when signal returns
  * (SPEC §4.2: "Adding a record offline queues the write for sync").
+ *
+ * Every change to a record must set updatedAt: other devices ask only for what
+ * changed since (ADR-067).
  */
 
 function report(action: string) {
@@ -114,6 +117,7 @@ export function logPlay(
   batch.update(doc(recordsRef(accountId), record.id), {
     playCount: increment(1),
     lastPlayedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   })
   void batch.commit().catch(report('log the play'))
   return { playId: playRef.id, previous: record.lastPlayedAt ?? null }
@@ -153,6 +157,7 @@ export function undoPlay(
   batch.update(doc(recordsRef(accountId), recordId), {
     playCount: increment(-1),
     lastPlayedAt: previous,
+    updatedAt: serverTimestamp(),
   })
   void batch.commit().catch(report('undo the play'))
 }
@@ -177,7 +182,10 @@ export function backfillEditions(
   for (let i = 0; i < updates.length; i += 450) {
     const batch = writeBatch(db)
     for (const u of updates.slice(i, i + 450)) {
-      batch.update(doc(recordsRef(accountId), u.id), { edition: u.edition })
+      batch.update(doc(recordsRef(accountId), u.id), {
+        edition: u.edition,
+        updatedAt: serverTimestamp(),
+      })
     }
     void batch.commit().catch(report('update editions'))
   }
@@ -220,23 +228,9 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
       return
     }
     setState({ of: accountId, records: [], loading: true, error: null })
-    return onSnapshot(
-      recordsRef(accountId),
-      // Metadata changes too (no extra reads), so Settings can say whether this
-      // device is in step with the cloud (ADR-052).
-      { includeMetadataChanges: true },
-      // Pending writes report createdAt as null instead of a placeholder.
-      (snap) =>
-        setState({
-          of: accountId,
-          records: snap.docs.map(
-            (d) => ({ id: d.id, ...d.data({ serverTimestamps: 'none' }) }) as CollectionRecord,
-          ),
-          loading: false,
-          error: null,
-          fromCache: snap.metadata.fromCache,
-          pending: snap.metadata.hasPendingWrites,
-        }),
+    return watchShelf(
+      accountId,
+      (shelf) => setState({ of: accountId, loading: false, error: null, ...shelf }),
       () =>
         setState({
           of: accountId,

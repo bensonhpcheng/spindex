@@ -4,6 +4,9 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import Collection from './Collection'
 import Import from './Import'
 import RecordDetail from './RecordDetail'
+import Members from './Members'
+import SignIn from './SignIn'
+import { canReload } from '../lib/updateHold'
 
 vi.mock('../lib/firebase', () => ({ app: {}, auth: {}, db: {}, persistenceSupported: () => true }))
 vi.mock('../lib/AuthContext', () => ({
@@ -19,6 +22,7 @@ vi.mock('../lib/useMembers', () => ({
     error: null,
   }),
 }))
+vi.mock('../lib/wantsStore', () => ({ useWants: () => ({ wants: [], loading: false }) }))
 const store = vi.hoisted(() => ({ records: [] as object[], imported: vi.fn() }))
 vi.mock('../lib/recordsStore', () => ({
   useRecords: () => ({ records: store.records, loading: false, error: null }),
@@ -112,4 +116,24 @@ it('import: previews the sheet, leaves out what is owned, and saves the rest', (
     ['Low Water', 'm2'],
     ['Slow Boat', 'm1'],
   ])
+})
+
+it('an update waits for a half-typed sign-in or rename, even after tapping elsewhere', () => {
+  const signIn = render(<SignIn />)
+  expect(canReload()).toBe(true)
+  fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'sam@' } })
+  expect(document.activeElement).toBe(document.body)
+  expect(canReload()).toBe(false)
+  signIn.unmount()
+  expect(canReload()).toBe(true)
+
+  render(
+    <MemoryRouter>
+      <Members />
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0])
+  expect(canReload()).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(canReload()).toBe(true)
 })

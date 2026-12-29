@@ -521,21 +521,22 @@ export function sameAlbumTitle(a: string, b: string): boolean {
 }
 
 /** Words that start a different album: "II", "Vol. 2", "1967-1970", "Live at…". */
-const ANOTHER = /^(\d|[ivx]+\b|vol(ume)?\b|part\b|pt\b|two\b|three\b|live\b|remix)/
+const ANOTHER =
+  /^(\d|[ivx]+\b|vol(ume)?\b|part\b|pt\b|two\b|three\b|live\b|remix|dis[ck]\b|sessions?\b|demos?\b|outtakes?\b)/
 
 /**
  * How well a catalogue's title fits the one on the record: 3 the same, 2 another
  * edition of it, 1 the title typed in short ("Sgt. Pepper's"), 0 another album.
- * A single word is never read as shorthand: "Bad" is not "Bad Animals".
+ * A single word is never read as shorthand: "Bad" is not "Bad Animals". Nor is
+ * a catalogue title shorter than the typed one: those extra words mean something.
  */
-export function titleFit(a: string, b: string): number {
-  const x = coreTitle(a)
-  const y = coreTitle(b)
+export function titleFit(catalogue: string, typed: string): number {
+  const x = coreTitle(catalogue)
+  const y = coreTitle(typed)
   if (x === y) return 3
   if (sameAlbumTitle(x, y)) return 2
-  const [short, long] = x.length < y.length ? [x, y] : [y, x]
-  if (!short.includes(' ') || !long.startsWith(`${short} `)) return 0
-  return ANOTHER.test(long.slice(short.length + 1)) ? 0 : 1
+  if (!y.includes(' ') || !x.startsWith(`${y} `)) return 0
+  return ANOTHER.test(x.slice(y.length + 1)) ? 0 : 1
 }
 
 /** The best-fitting candidate, the catalogue's own order deciding ties. */

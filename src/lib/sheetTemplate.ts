@@ -1,5 +1,16 @@
 import { zipSync, strToU8 } from 'fflate'
-import { EDITION_LABELS, GOLDMINE_GRADES, MAX_NOTES, MAX_TEXT, MAX_VARIANT } from './records'
+import { discogsUrl } from './discogs'
+import {
+  EDITION_LABELS,
+  FORMAT_LABELS,
+  GOLDMINE_GRADES,
+  MAX_NOTES,
+  MAX_TEXT,
+  MAX_VARIANT,
+} from './records'
+import type { CollectionRecord } from './records'
+import type { Member } from './types'
+import type { Want } from './wants'
 
 /**
  * The blank collection spreadsheet (ADR-048/049). ONE column spec drives the
@@ -167,7 +178,13 @@ export function templateCsv(ownerNames: readonly string[] = []): string {
 const ROWS = 2000 // validation applies to this many rows
 
 const esc = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  s
+    // Excel refuses the whole file over one of these.
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 
 const colName = (i: number) => {
   let s = ''
@@ -187,7 +204,7 @@ function rowXml(r: number, cells: string[], style = 0, height?: number) {
     .join('')}</row>`
 }
 
-function dataSheet(cols: ColumnSpec[]): string {
+function dataSheet(cols: ColumnSpec[], rows: string[][] = []): string {
   const validations = cols
     .map((c, i) => {
       const ref = `${colName(i)}2:${colName(i)}${ROWS}`
@@ -216,8 +233,8 @@ function dataSheet(cols: ColumnSpec[]): string {
     cols.map((c) => c.header),
     1,
     22,
-  )}</sheetData>
-<dataValidations count="${validations.length}">${validations.join('')}</dataValidations>
+  )}${rows.map((cells, i) => rowXml(i + 2, cells)).join('')}</sheetData>
+${validations.length ? `<dataValidations count="${validations.length}">${validations.join('')}</dataValidations>` : ''}
 </worksheet>`
 }
 
@@ -274,6 +291,73 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 export function templateXlsx(ownerNames: readonly string[] = []): Uint8Array {
   const cols = templateColumns(ownerNames)
+  return workbook(['Collection', dataSheet(cols)], ['How to fill in', helpSheet(cols)])
+}
+
+/** ADR-068: a shelf in the template's own columns, so it can be imported again. */
+export function shelfXlsx(
+  records: readonly CollectionRecord[],
+  members: readonly Pick<Member, 'id' | 'name'>[],
+  wants: readonly Want[],
+): Uint8Array {
+  const owner = new Map(members.map((m) => [m.id, m.name]))
+  const day = (t: CollectionRecord['createdAt'] | undefined) =>
+    t ? t.toDate().toISOString().slice(0, 10) : ''
+  const more = ['Times Played', 'Last Played', 'Added', 'Tracks']
+  const plain = (header: string, width = 14): ColumnSpec => ({
+    header,
+    width,
+    required: false,
+    help: '',
+    example: ['', ''],
+  })
+  const value: Record<string, (r: CollectionRecord) => string | number | null | undefined> = {
+    Artist: (r) => r.artist,
+    'Album Title': (r) => r.title,
+    'Release Year': (r) => r.year,
+    'Pressing Year': (r) => r.pressYear,
+    Format: (r) => FORMAT_LABELS[r.format ?? 'vinyl'],
+    Edition: (r) => EDITION_LABELS[r.edition ?? 'standard'],
+    'Edition Details': (r) => r.variant,
+    Owner: (r) => owner.get(r.ownerMemberId),
+    'Label / Catalog #': (r) => r.label ?? r.catalogNo,
+    Genre: (r) => r.genres?.join(', '),
+    Condition: (r) => r.condition,
+    'Personal Notes': (r) => r.notes,
+    'Discogs URL': (r) => r.discogsReleaseId && discogsUrl(r.discogsReleaseId),
+    'Times Played': (r) => r.playCount,
+    'Last Played': (r) => day(r.lastPlayedAt),
+    Added: (r) => day(r.createdAt),
+    Tracks: (r) => r.tracks?.map((t) => `${t.pos} ${t.title}`.trim()).join('\n'),
+  }
+  const cols = [
+    ...templateColumns(members.map((m) => m.name)),
+    ...more.map((h) => plain(h, h === 'Tracks' ? 40 : 14)),
+  ]
+  const wanted = ['Artist', 'Album Title', 'Year', 'Format', 'Details', 'Label / Catalog #']
+  return workbook(
+    [
+      'Collection',
+      dataSheet(
+        cols,
+        records.map((r) => cols.map((c) => String(value[c.header]?.(r) ?? ''))),
+      ),
+    ],
+    [
+      'Wantlist',
+      dataSheet(
+        wanted.map((h) => plain(h, 24)),
+        wants.map((w) =>
+          [w.artist, w.title, w.year, w.format && FORMAT_LABELS[w.format], w.variant, w.label].map(
+            (v) => String(v ?? ''),
+          ),
+        ),
+      ),
+    ],
+  )
+}
+
+function workbook(first: [string, string], second: [string, string]): Uint8Array {
   const ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml'
   return zipSync({
     '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -281,12 +365,12 @@ export function templateXlsx(ownerNames: readonly string[] = []): Uint8Array {
     '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
     'xl/workbook.xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Collection" sheetId="1" r:id="rId1"/><sheet name="How to fill in" sheetId="2" r:id="rId2"/></sheets></workbook>`),
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(first[0])}" sheetId="1" r:id="rId1"/><sheet name="${esc(second[0])}" sheetId="2" r:id="rId2"/></sheets></workbook>`),
     'xl/_rels/workbook.xml.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
     'xl/styles.xml': strToU8(STYLES),
-    'xl/worksheets/sheet1.xml': strToU8(dataSheet(cols)),
-    'xl/worksheets/sheet2.xml': strToU8(helpSheet(cols)),
+    'xl/worksheets/sheet1.xml': strToU8(first[1]),
+    'xl/worksheets/sheet2.xml': strToU8(second[1]),
   })
 }
 
@@ -299,6 +383,18 @@ function download(data: BlobPart, type: string, name: string) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function downloadShelf(
+  records: readonly CollectionRecord[],
+  members: readonly Pick<Member, 'id' | 'name'>[],
+  wants: readonly Want[],
+): void {
+  download(
+    shelfXlsx(records, members, wants) as BlobPart,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    `spindex-records-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  )
 }
 
 export function downloadTemplate(kind: 'xlsx' | 'csv', ownerNames: readonly string[] = []): void {

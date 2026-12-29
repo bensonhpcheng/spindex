@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
-import { templateColumns, templateCsv, templateXlsx } from './sheetTemplate'
+import { shelfXlsx, templateColumns, templateCsv, templateXlsx } from './sheetTemplate'
 import { buildImportRows, mapHeaders } from './importSheet'
 import { readXlsx } from './readXlsx'
 import {
@@ -113,4 +113,55 @@ describe('the Excel template file', () => {
   it('the CSV has the same headers', () => {
     expect(templateCsv().split(',')).toHaveLength(templateColumns().length)
   })
+})
+
+it('a downloaded shelf imports again just as it was (ADR-068)', () => {
+  const at = { toDate: () => new Date('2026-01-02T03:04:05Z') }
+  const shelf = [
+    {
+      id: '1',
+      artist: 'Café & <Sons>',
+      title: 'Line one, "two"',
+      year: 1971,
+      pressYear: 2009,
+      format: 'cd',
+      edition: 'exclusive',
+      variant: 'Green\u0001 wax',
+      ownerMemberId: 'b',
+      label: 'Night MS 1',
+      genres: ['Folk', 'Jazz'],
+      condition: 'VG+',
+      notes: 'First line\nsecond line',
+      discogsReleaseId: '123',
+      playCount: 3,
+      createdAt: at,
+      tracks: [{ pos: 'A1', title: 'Opening', artist: null, ms: null }],
+    },
+    { id: '2', artist: 'Harbor', title: 'Tides', year: null, ownerMemberId: 'a', createdAt: null },
+  ]
+  const file = shelfXlsx(shelf as never, members, [{ artist: 'X', title: 'Y' }] as never)
+  const { rows, error } = buildImportRows(readXlsx(file), [], members, 'a')
+  expect(error).toBeNull()
+  expect(rows.map((r) => [r.error, r.warnings])).toEqual([
+    [null, []],
+    [null, []],
+  ])
+  expect(rows[0].input).toMatchObject({
+    artist: 'Café & <Sons>',
+    title: 'Line one, "two"',
+    year: 1971,
+    pressYear: 2009,
+    format: 'cd',
+    edition: 'exclusive',
+    variant: 'Green wax',
+    ownerMemberId: 'b',
+    notes: 'First line\nsecond line',
+  })
+  expect(rows[0].extras).toMatchObject({
+    label: 'Night MS 1',
+    genres: ['Folk', 'Jazz'],
+    condition: 'VG+',
+    discogsReleaseId: '123',
+  })
+  expect(rows[1].input).toMatchObject({ format: 'vinyl', edition: 'standard', year: null })
 })

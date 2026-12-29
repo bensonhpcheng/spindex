@@ -3693,3 +3693,22 @@ body.now-playing {
 button.linklike {
   min-height: 0;
 }
+
+/* ADR-068: plain reading page, also for people who aren't signed in. */
+.privacy {
+  max-width: 40rem;
+  line-height: 1.6;
+}
+.privacy h3 {
+  margin: 1.75rem 0 0.5rem;
+}
+.privacy ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.privacy li {
+  margin-bottom: 0.6rem;
+}
+.privacy .btn {
+  margin-top: 1rem;
+}

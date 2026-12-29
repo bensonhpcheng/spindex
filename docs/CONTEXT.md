@@ -320,6 +320,12 @@ Architectural decision records and their rationale.
   - *Removing someone* also removes their pointer to the shelf, and the app sends them back to their own.
   - *Settings → Delete my account* removes the shelf, everything in it and the login (`src/lib/deleteAccount.ts`). It deletes the account document first, because older rules refuse that, so nothing is half deleted.
   - *Not covered:* rules can't limit how many accounts or records a script makes. That needs App Check.
+- **ADR-067 (Opening a shelf reads only what changed) — amends ADR-032:** All users share one free daily allowance, and every opening after a break read the whole shelf again. A device with a full copy now listens to its own copy, plus records whose `updatedAt` is newer, and asks the server for a count (`src/lib/shelfSync.ts`).
+  - *Every write to a record must set `updatedAt`.* One that doesn't is invisible to other devices until the next full read.
+  - *Deletions* show up only as a wrong count, checked on opening, on reconnecting and on returning to the app. A wrong count reads the whole shelf again. So a deletion on another device can take until then to appear.
+  - *Full read anyway:* shelves under 30 records, more than 60 changes, a missing copy, or a week since the last one.
+  - *The offline copy is never trimmed*, or a missing record would read as "you don't own this".
+- **ADR-068 (Privacy page and downloading your records):** Both are expected of a public app. The page (`/privacy`, readable signed out) must stay true: change it when a service is added. The download uses the template's own columns, so it can be imported again.
 
 ---
 

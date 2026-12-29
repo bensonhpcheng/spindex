@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import {
+  CACHE_SIZE_UNLIMITED,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
@@ -42,7 +43,12 @@ export const auth = getAuth(app)
 // reintroduce it. T-05 builds the offline indicator and duplicate check on top
 // of this cache; enabling it here means auth-gated reads are already warm.
 export const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  localCache: persistentLocalCache({
+    tabManager: persistentMultipleTabManager(),
+    // The default trims old entries past 40 MB, which a shelf of photos can reach. In a
+    // shop with no signal, a trimmed record would read as "you don't own this" (ADR-067).
+    cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+  }),
 })
 
 /** The offline copy needs IndexedDB. Ask for that, not for a browser by name: Edge has it too. */

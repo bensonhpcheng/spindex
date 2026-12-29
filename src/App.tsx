@@ -15,6 +15,7 @@ import Add from './pages/Add'
 import Stack from './pages/Stack'
 import Stats from './pages/Stats'
 import Year from './pages/Year'
+import Privacy from './pages/Privacy'
 import Store from './pages/Store'
 import NowPlaying from './pages/NowPlaying'
 import AutoCovers from './components/AutoCovers'
@@ -87,7 +88,9 @@ export default function App() {
       {user && !loading && <BackupNudge />}
 
       <main id="main" tabIndex={-1}>
-        {loading ? (
+        {pathname === '/privacy' ? (
+          <Privacy />
+        ) : loading ? (
           <p className="muted">Loading…</p>
         ) : !user ? (
           <SignIn />
@@ -119,6 +122,9 @@ export default function App() {
       </main>
 
       <footer>
+        <p>
+          <Link to="/privacy">Your privacy</Link>
+        </p>
         <small>
           Album search and covers from Apple Music and the Cover Art Archive (MusicBrainz). Spindex
           is not affiliated with either. This application uses Discogs&rsquo; API but is not

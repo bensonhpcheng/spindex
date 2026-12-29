@@ -11,12 +11,14 @@ import {
 } from '../lib/spotifyApi'
 import { LEAVING_MS } from '../lib/googleRedirect'
 import SpotifyMark from './SpotifyMark'
+import { useHoldUpdate } from '../lib/updateHold'
 
 /** ADR-059: Settings → Spotify. Optional; the zip upload works without it. */
 export default function SpotifyCard() {
   const { name, finishing, problem } = useSpotify()
   const [clientId, setClientId] = useState(spotifyClientId)
   const [editing, setEditing] = useState(false)
+  useHoldUpdate(editing)
   const [copied, setCopied] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
