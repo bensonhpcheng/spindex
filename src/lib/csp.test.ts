@@ -6,6 +6,8 @@ import { CONTENT_SECURITY_POLICY } from './csp'
 describe('Content-Security-Policy', () => {
   it('locks script and connect sources used by the app', () => {
     expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self'")
+    expect(CONTENT_SECURITY_POLICY).toContain('https://apis.google.com')
+    expect(CONTENT_SECURITY_POLICY).toContain('img-src \'self\' data: blob: https:')
     expect(CONTENT_SECURITY_POLICY).toContain('https://api.discogs.com')
     expect(CONTENT_SECURITY_POLICY).toContain('https://firestore.googleapis.com')
     expect(CONTENT_SECURITY_POLICY).toContain('https://musicbrainz.org')

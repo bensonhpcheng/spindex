@@ -11,9 +11,10 @@ export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
-  "script-src 'self' 'wasm-unsafe-eval'",
+  "script-src 'self' 'wasm-unsafe-eval' https://apis.google.com",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://i.discogs.com https://*.discogs.com https://coverartarchive.org https://*.archive.org https://*.mzstatic.com https://i.scdn.co https://*.scdn.co https://*.spotifycdn.com",
+  // Covers can be any https URL the owner pastes, so img-src cannot be an allowlist.
+  "img-src 'self' data: blob: https:",
   "font-src 'self'",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
