@@ -7,6 +7,7 @@ import {
   prefersRedirect,
   takeGoogleReturn,
 } from './googleRedirect'
+import { useHoldUpdate } from './updateHold'
 
 export type SyncStep =
   | { kind: 'idle' }
@@ -24,6 +25,7 @@ export type SyncStep =
 export function useGoogleSync(action: 'link' | 'welcome') {
   const { user, linkGoogle, switchToExisting, error } = useAuth()
   const [step, setStep] = useState<SyncStep>({ kind: 'idle' })
+  useHoldUpdate(step.kind === 'busy' || step.kind === 'exists')
   const redirect = prefersRedirect()
 
   async function link(idToken?: string) {

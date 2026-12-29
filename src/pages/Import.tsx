@@ -10,6 +10,7 @@ import { downloadTemplate } from '../lib/sheetTemplate'
 import { validateMemberName } from '../lib/types'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
+import { useHoldUpdate } from '../lib/updateHold'
 
 /** ADR-040: bring the existing Google Sheet log in, with an owner label per record. */
 export default function Import() {
@@ -24,12 +25,14 @@ export default function Import() {
   const [includeOverride, setIncludeOverride] = useState<Record<number, boolean>>({})
   const [newLabel, setNewLabel] = useState('')
   const [labelError, setLabelError] = useState<string | null>(null)
+  useHoldUpdate(text.length > 0)
 
   const defaultMemberId = members[0]?.id ?? ''
   // Records are deliberately not a dependency after the first parse: once the
   // import is written, the rows must not flip to "already owned" mid-screen.
   const parsed = useMemo(
     () => (text ? buildImportRows(text, records, members, defaultMemberId) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [text, members, defaultMemberId],
   )
 

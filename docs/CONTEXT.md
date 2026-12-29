@@ -308,6 +308,11 @@ Architectural decision records and their rationale.
   - *Matching:* one rule (`titleFit`) decides whether a catalogue title is the same album. A sequel never lends its tracks or cover; a title typed in short still works.
   - *"Couldn't load" is never shown as an empty* wantlist or suggestion list.
   - *Pull requests* run the same tests as a deploy, without deploying.
+- **ADR-064 (Updates apply themselves, but never over a form) — amends ADR-052:** The reviewer found that updates downloaded and then waited forever: with `injectRegister: false` the plugin doesn't add `skipWaiting`, and the `autoUpdate` client never asks for it. Confirmed on real builds: refreshing did nothing, only closing every tab did.
+  - *Now:* the new version waits until no form, scan, import or sign-in is open and nobody is typing, plus three quiet seconds; then it takes over and the page reloads (`src/lib/updateHold.ts`).
+  - *Copies already installed* can't be taught this, so `public/sw-takeover.js` asks each open page whether it handles updates. No answer means an old copy: take over at once, and it reloads itself. Can be deleted once every device has moved on.
+  - *Not `skipWaiting` always:* it deletes the old version's files while an old page is still open, and the barcode scanner loads on demand.
+- **ADR-065 (Content-Security-Policy):** The built page lists the sites it may talk to, so injected code can't send a Discogs or Spotify token elsewhere. Pictures may come from any https site, because covers can be added by link. A new service needs adding to `src/lib/csp.ts`, and checking on the built page: the dev server doesn't have the policy.
 
 ---
 

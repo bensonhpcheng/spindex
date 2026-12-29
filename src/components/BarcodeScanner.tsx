@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon'
+import { useHoldUpdate } from '../lib/updateHold'
 
 interface BarcodeScannerProps {
   onCode: (digits: string) => void
@@ -30,6 +31,7 @@ export default function BarcodeScanner({
   const video = useRef<HTMLVideoElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
+  useHoldUpdate()
   const [note, setNote] = useState<string | null>(null)
   // The camera starts once; the latest callbacks are read when a code is found.
   const callbacks = useRef({ onCode, onClose })

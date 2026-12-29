@@ -10,6 +10,7 @@ import {
   tracklistText,
 } from '../lib/tracklist'
 import type { CollectionRecord } from '../lib/records'
+import { useHoldUpdate } from '../lib/updateHold'
 
 type Mode = { kind: 'view' } | { kind: 'edit'; text: string } | { kind: 'searching' }
 
@@ -25,6 +26,7 @@ export default function Tracklist({
   const various = isVarious(record.artist) || tracks.some((t) => t.artist)
   const [mode, setMode] = useState<Mode>({ kind: 'view' })
   const [note, setNote] = useState<string | null>(null)
+  useHoldUpdate(mode.kind === 'edit')
 
   async function find() {
     setMode({ kind: 'searching' })

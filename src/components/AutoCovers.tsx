@@ -64,18 +64,19 @@ export default function AutoCovers() {
   useEffect(() => {
     if (!accountId || loading || !online) return
     let live = true
-    const covers = needCover.filter((r) => !tried.current.has(`c${r.id}`))
-    const tracks = needTracks.filter((r) => !tried.current.has(`t${r.id}`))
+    const seen = tried.current
+    const covers = needCover.filter((r) => !seen.has(`c${r.id}`))
+    const tracks = needTracks.filter((r) => !seen.has(`t${r.id}`))
     void (async () => {
       for (const r of covers) {
         if (!live) return
-        tried.current.add(`c${r.id}`)
+        seen.add(`c${r.id}`)
         const url = await lookupRecordCover(r)
         if (url && live) setCover(accountId, r.id, url)
       }
       for (const r of tracks) {
         if (!live) return
-        tried.current.add(`t${r.id}`)
+        seen.add(`t${r.id}`)
         try {
           const found = await findTracklist(r.artist, r.title, r.format ?? 'vinyl')
           if (!live) return
@@ -89,8 +90,8 @@ export default function AutoCovers() {
     })()
     return () => {
       live = false
-      covers.forEach((r) => tried.current.delete(`c${r.id}`))
-      tracks.forEach((r) => tried.current.delete(`t${r.id}`))
+      covers.forEach((r) => seen.delete(`c${r.id}`))
+      tracks.forEach((r) => seen.delete(`t${r.id}`))
     }
     // Re-run when the set of records needing work changes, not on every snapshot.
     // eslint-disable-next-line react-hooks/exhaustive-deps

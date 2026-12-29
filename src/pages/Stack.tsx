@@ -20,6 +20,7 @@ import BarcodeScanner from '../components/BarcodeScanner'
 import DiscogsCredit from '../components/DiscogsCredit'
 import Icon from '../components/Icon'
 import Sleeve from '../components/Sleeve'
+import { useHoldUpdate } from '../lib/updateHold'
 
 /** ADR-057: scan record after record, check the list once, add them together. */
 export default function Stack() {
@@ -35,6 +36,7 @@ export default function Stack() {
   const [ownerId, setOwnerId] = useState<string | null>(null)
   const [format, setFormat] = useState<Format>('vinyl')
   const [saving, setSaving] = useState<{ done: number; of: number } | null>(null)
+  useHoldUpdate(saving !== null)
   // The truth lives here so a scan, a lookup and a save can't overwrite each other.
   const pile = useRef(items)
   const queue = useRef<Promise<unknown>>(Promise.resolve())

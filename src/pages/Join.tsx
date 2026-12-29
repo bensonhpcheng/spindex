@@ -12,6 +12,7 @@ import {
   takeGoogleReturn,
 } from '../lib/googleRedirect'
 import type { Invite } from '../lib/accounts'
+import { useHoldUpdate } from '../lib/updateHold'
 
 /** ADR-048: /join/:accountId/:code — accept an invite to a shared shelf. */
 export default function Join() {
@@ -22,6 +23,7 @@ export default function Join() {
   const [invite, setInvite] = useState<Invite | null | 'loading'>('loading')
   const [state, setState] = useState<'idle' | 'joining' | 'invalid'>('idle')
   const [problem, setProblem] = useState<string | null>(null)
+  useHoldUpdate()
 
   useEffect(() => {
     if (!user) return

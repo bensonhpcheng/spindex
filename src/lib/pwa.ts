@@ -1,22 +1,36 @@
 import { registerSW } from 'virtual:pwa-register'
+import { canReload, whenIdle } from './updateHold'
 
 declare const __APP_VERSION__: string
 declare const __BUILT_AT__: string
 export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
 export const BUILT_AT = typeof __BUILT_AT__ === 'string' ? __BUILT_AT__ : ''
 
+const reload = () => window.location.reload()
+
 let registration: ServiceWorkerRegistration | undefined
 
 /**
- * ADR-052: a new version installs itself and the page reloads into it
- * (autoUpdate). The browser only looks for one on a full page load, which a
- * Home Screen app or a long-open PC tab rarely does, so look whenever the app
- * comes back to the foreground, and hourly while it stays open.
+ * ADR-052, ADR-064: a new version downloads in the background, waits until
+ * nothing would be lost, then takes over and the page reloads into it. The
+ * browser only looks for one on a full page load, which a Home Screen app or a
+ * long-open PC tab rarely does, so look whenever the app comes back to the
+ * foreground, and hourly while it stays open.
  */
 export function startUpdates(): void {
   if (!('serviceWorker' in navigator)) return
-  registerSW({
+  // Tells sw-takeover.js that this copy applies updates itself.
+  navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+    if ((event.data as { type?: string } | null)?.type === 'WHO_UPDATES')
+      event.ports[0]?.postMessage('me')
+  })
+  // Listening this way leaves messages queued until told to start.
+  navigator.serviceWorker.startMessages()
+  const takeOver = registerSW({
     immediate: true,
+    onNeedRefresh: () => whenIdle(() => void takeOver()),
+    // Another tab may have started it while this one has a form open.
+    onNeedReload: () => (canReload() ? reload() : whenIdle(reload)),
     onRegisteredSW(_url, reg) {
       registration = reg
       if (!reg) return

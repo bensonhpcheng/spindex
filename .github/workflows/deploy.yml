@@ -52,6 +52,8 @@ jobs:
           done
           exit $missing
 
+      - run: npm run lint
+
       - run: npm test
 
       # The rules are the only lock on the data, so test them before every

@@ -30,6 +30,7 @@ import DiscogsCredit from '../components/DiscogsCredit'
 import PriceTag, { PriceNote } from '../components/PriceTag'
 import Wantlist from '../components/Wantlist'
 import FromSpotify from '../components/FromSpotify'
+import { useHoldUpdate } from '../lib/updateHold'
 
 /** Reads only the wanted files out of the zip; the rest is never decompressed. */
 function readZip(file: File): Promise<{ name: string; text: string }[]> {
@@ -80,6 +81,7 @@ export default function BuyNext() {
 
   const [memberId, setMemberId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  useHoldUpdate(busy)
   const [message, setMessage] = useState<string | null>(null)
   const [shown, setShown] = useState(PAGE)
 

@@ -27,6 +27,7 @@ import {
 } from '../lib/records'
 import type { CollectionRecord, RecordFormValues, RecordInput } from '../lib/records'
 import type { Member } from '../lib/types'
+import { useHoldUpdate } from '../lib/updateHold'
 
 interface RecordFormProps {
   initial: RecordFormValues
@@ -69,8 +70,9 @@ export default function RecordForm({
   const filled = useRef<{ edition?: string; variant?: string }>({})
   const latestPick = useRef(0)
   const [yearLookup, setYearLookup] = useState(false)
+  useHoldUpdate()
 
-  async function usePressing(p: Pressing) {
+  async function fillFrom(p: Pressing) {
     const run = ++latestPick.current
     const last = filled.current
     filled.current = { edition: p.edition, variant: p.variant ?? '' }
@@ -171,7 +173,7 @@ export default function RecordForm({
         {!mode && (
           <PressingLookup
             format={values.format ?? 'vinyl'}
-            onPick={(p) => void usePressing(p)}
+            onPick={(p) => void fillFrom(p)}
             onManual={() => document.getElementById('field-artist')?.focus()}
             initialCode={initialCode}
           />

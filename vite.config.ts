@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
+import { CONTENT_SECURITY_POLICY } from './src/lib/csp'
 
 /** Shown in Settings so two devices can be compared ("is this one up to date?"). */
 const version = (() => {
@@ -23,6 +24,16 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: 'csp-meta',
+      transformIndexHtml(html, ctx) {
+        if (ctx.server) return html
+        return html.replace(
+          '<head>',
+          `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}" />`,
+        )
+      },
+    },
+    {
       // The published version, for Settings → "Check for update" to compare with.
       // JSON is not in globPatterns below, so the offline copy never answers for it.
       name: 'version-file',
@@ -38,7 +49,8 @@ export default defineConfig({
     // so the app opens with zero signal after the first visit. Data comes from
     // Firestore's own persistent cache (SPEC §4.2), not from the service worker.
     VitePWA({
-      registerType: 'autoUpdate',
+      // Not autoUpdate: src/lib/pwa.ts picks the moment, so a form is never cut off (ADR-064).
+      registerType: 'prompt',
       // Registered in src/lib/pwa.ts, which also checks for updates whenever the
       // app comes back to the foreground (an iPhone Home Screen app rarely reloads).
       injectRegister: false,
@@ -65,7 +77,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['sw-takeover.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globIgnores: ['sw-takeover.js'],
         // The Firebase SDK bundle is large; precache it anyway — offline is P0.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
@@ -73,7 +87,8 @@ export default defineConfig({
             // Cover art (Discogs / any future source). Cache-first: covers don't change.
             // Not Spotify's: their terms don't allow keeping it (ADR-059).
             urlPattern: ({ request, url }) =>
-              request.destination === 'image' && !/(^|\.)(scdn\.co|spotifycdn\.com)$/.test(url.hostname),
+              request.destination === 'image' &&
+              !/(^|\.)(scdn\.co|spotifycdn\.com)$/.test(url.hostname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'covers',
