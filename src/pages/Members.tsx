@@ -14,8 +14,8 @@ import { TemplateDownload } from './Import'
 export default function Members() {
   return (
     <section className="settings">
-      <h1 className="settings-title">Settings</h1>
-      <h2 className="settings-group">Account</h2>
+      <h2 className="settings-title">Settings</h2>
+      <h3 className="settings-group">Account</h3>
       {/* Outside the part that waits for a shelf: switching shelves mustn't lose its message. */}
       <SyncCard />
       <ShelfSettings />
@@ -143,11 +143,11 @@ function ShelfSettings() {
         </p>
       )}
 
-      <h2 className="settings-group">Connections</h2>
+      <h3 className="settings-group">Connections</h3>
       <DiscogsCard />
       <SpotifyCard />
 
-      <h2 className="settings-group">Data</h2>
+      <h3 className="settings-group">Data</h3>
       <div className="settings-card">
         <h3>Spreadsheet</h3>
         <p className="muted">Bring in a collection you keep in Excel or Google Sheets.</p>

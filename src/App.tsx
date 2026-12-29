@@ -44,6 +44,16 @@ export default function App() {
 
   return (
     <div className="app">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById('main')?.focus()
+        }}
+      >
+        Skip to content
+      </a>
       <header className="topbar">
         <h1 className="brand">
           <Logo />
@@ -76,7 +86,7 @@ export default function App() {
       {user && <SyncNotice />}
       {user && !loading && <BackupNudge />}
 
-      <main>
+      <main id="main" tabIndex={-1}>
         {loading ? (
           <p className="muted">Loading…</p>
         ) : !user ? (
