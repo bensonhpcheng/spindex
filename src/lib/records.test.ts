@@ -7,12 +7,12 @@ import {
   buildNewRecord,
   buildRecordUpdate,
   collectionStats,
-  filterRecords,
   pressingYearLabel,
   sortRecords,
   sortableName,
   validateRecord,
 } from './records'
+import { filterRecords } from './search'
 import { PATTERNS, sleeveArt } from './sleeveArt'
 import { spotifySearchUrl } from './spotify'
 

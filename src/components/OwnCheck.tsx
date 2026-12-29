@@ -2,19 +2,13 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { DiscogsNeeded, searchPressings } from '../lib/discogs'
-import { addByCodeUrl } from '../lib/links'
+import { addByCodeUrl, addSearchUrl } from '../lib/links'
 import { myMemberId } from '../lib/me'
-import {
-  FORMAT_LABELS,
-  albumYear,
-  filterRecords,
-  matchingTrack,
-  pressingYearLabel,
-  sortRecords,
-} from '../lib/records'
+import { FORMAT_LABELS, albumYear, pressingYearLabel, sortRecords } from '../lib/records'
 import type { CollectionRecord } from '../lib/records'
 import { pressingLine, readCode } from '../lib/releaseLookup'
 import type { Pressing } from '../lib/releaseLookup'
+import { closeRecords, filterRecords, isArtistOnly, matchingTrack } from '../lib/search'
 import { ownedCopies, sameAlbum } from '../lib/shelf'
 import type { Member } from '../lib/types'
 import { useOnline } from '../lib/useOnline'
@@ -58,6 +52,8 @@ export default function OwnCheck({
 
   const q = query.trim()
   const matches = q ? sortRecords(filterRecords(records, q), 'artist') : []
+  // ADR-070: a near miss is shown before anyone is told they don't own it.
+  const close = q && matches.length === 0 ? sortRecords(closeRecords(records, q), 'artist') : []
   // "SD 3-500" typed here is worth looking up; "Blue" is not.
   const looksLikeCode = /\d/.test(q) && readCode(q) !== null
 
@@ -117,8 +113,13 @@ export default function OwnCheck({
           {matches.length === 0 ? (
             <>
               <p className="answer-no">
-                <span className="answer-mark">✕</span> Not on your shelf.{' '}
-                <Link to="/add">Add it</Link>
+                <span className="answer-mark">{close.length ? '?' : '✕'}</span>{' '}
+                {close.length ? 'Is it one of these?' : 'Not on your shelf.'}
+              </p>
+              {close.length > 0 && <Copies records={close.slice(0, 8)} members={members} />}
+              <p className="answer-add">
+                {close.length > 0 && 'No? Then it’s not on your shelf. '}
+                <Link to={addSearchUrl(q)}>Add it</Link>
               </p>
               {looksLikeCode && online && (
                 <button type="button" className="linklike" onClick={() => void check(q)}>
@@ -130,7 +131,11 @@ export default function OwnCheck({
             <>
               <p className="answer-yes">
                 <span className="answer-mark">✓</span>{' '}
-                {matches.length === 1 ? 'You own it' : `${matches.length} matches`}
+                {matches.length > 1
+                  ? `${matches.length} matches`
+                  : isArtistOnly(matches[0], q)
+                    ? `You own one by ${matches[0].artist}`
+                    : 'You own it'}
               </p>
               <Copies records={matches.slice(0, 8)} members={members} query={q} />
               {matches.length > 8 && (

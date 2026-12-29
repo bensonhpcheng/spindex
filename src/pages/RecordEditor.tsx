@@ -60,6 +60,7 @@ export default function RecordEditor() {
         // Another number to look up is another record: start the form afresh.
         key={id ?? params.toString()}
         mode={mode === 'search' || mode === 'type' ? mode : undefined}
+        initialTerm={params.get('q') ?? undefined}
         initialCode={params.get('code') ?? undefined}
         members={members}
         others={existing ? records.filter((r) => r.id !== existing.id) : records}

@@ -7,7 +7,7 @@ import {
   tracklistText,
   tracksFromMusicBrainz,
 } from './tracklist'
-import { filterRecords, matchingTrack } from './records'
+import { filterRecords, matchingTrack } from './search'
 
 const json = (body: unknown, ok = true) =>
   ({ ok, status: ok ? 200 : 503, json: async () => body }) as Response

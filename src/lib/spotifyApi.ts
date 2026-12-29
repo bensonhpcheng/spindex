@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { insightKey } from './listening'
-import { sameAlbum } from './shelf'
+import { ownsIt } from './shelf'
 
 /**
  * ADR-059: optional Spotify connection. Authorization Code with PKCE, entirely
@@ -367,7 +367,7 @@ export function notOwned(
   return albums.filter(
     (a) =>
       !hidden.has(insightKey(a.artist, a.title)) &&
-      !records.some((r) => sameAlbum(r, a) || sameAlbum(r, { artist: a.credit, title: a.title })),
+      !records.some((r) => ownsIt(r, a) || ownsIt(r, { artist: a.credit, title: a.title })),
   )
 }
 

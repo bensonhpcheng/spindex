@@ -1,4 +1,4 @@
-import { coreTitle, matchKey, sameAlbumTitle } from './records'
+import { coreTitle, matchKey, sameAlbumTitle, sameAct } from './records'
 
 export { sameAlbumTitle }
 import type { CollectionRecord } from './records'
@@ -214,11 +214,10 @@ export function ownsAlbum(
   artist: string,
   album: string,
 ): Owned | undefined {
-  const a = matchKey(artist)
   const t = coreTitle(album)
   if (!t) return undefined
   return records.find((r) => {
-    if (matchKey(r.artist) !== a) return false
+    if (!sameAct(r.artist, artist)) return false
     return sameAlbumTitle(coreTitle(r.title), t)
   })
 }

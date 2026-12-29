@@ -364,39 +364,6 @@ export function filterByFormat<T extends { format?: Format }>(
   return format === 'all' ? [...records] : records.filter((r) => (r.format ?? 'vinyl') === format)
 }
 
-/** Every whitespace-separated term must appear in artist or title. */
-export function filterRecords<
-  T extends Pick<CollectionRecord, 'artist' | 'title'> & Pick<Partial<CollectionRecord>, 'tracks'>,
->(records: readonly T[], query: string): T[] {
-  const terms = normalize(query).split(/\s+/).filter(Boolean)
-  if (terms.length === 0) return [...records]
-  return records.filter((r) => {
-    const haystack = normalize(`${r.artist} ${r.title}`)
-    if (terms.every((term) => haystack.includes(term))) return true
-    // ADR-047: "Hendrix" finds the Woodstock compilation he's on.
-    return (r.tracks ?? []).some((t) => {
-      const track = normalize(`${t.artist ?? r.artist} ${t.title}`)
-      return terms.every((term) => track.includes(term))
-    })
-  })
-}
-
-/** The track a search matched inside a record's tracklist, when the album itself didn't match. */
-export function matchingTrack<
-  T extends Pick<CollectionRecord, 'artist' | 'title'> & Pick<Partial<CollectionRecord>, 'tracks'>,
->(record: T, query: string): NonNullable<CollectionRecord['tracks']>[number] | null {
-  const terms = normalize(query).split(/\s+/).filter(Boolean)
-  if (terms.length === 0) return null
-  const albumText = normalize(`${record.artist} ${record.title}`)
-  if (terms.every((term) => albumText.includes(term))) return null
-  return (
-    (record.tracks ?? []).find((t) => {
-      const track = normalize(`${t.artist ?? record.artist} ${t.title}`)
-      return terms.every((term) => track.includes(term))
-    }) ?? null
-  )
-}
-
 // ── Collection stats ─────────────────────────────────────────────────────────
 
 export interface CollectionStats {
@@ -459,6 +426,19 @@ export function matchKey(text: string): string {
     .replace(/['’`.]/g, '') // "Sgt. Pepper's" ≡ "Sgt Peppers"
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
+}
+
+/**
+ * Whether two names can be the same act: "Jimi Hendrix" on Spotify is "The Jimi
+ * Hendrix Experience" on the sleeve, "Prince" is "Prince & The Revolution". Only
+ * meant to be asked together with the album's title.
+ */
+export function sameAct(a: string, b: string): boolean {
+  const [short, long] = [matchKey(a), matchKey(b)].sort((x, y) => x.length - y.length)
+  if (!short) return false
+  if (short === long) return true
+  if (!long.startsWith(`${short} `)) return false
+  return short.includes(' ') || /^(and|with|feat|featuring) /.test(long.slice(short.length + 1))
 }
 
 /** Records with the same artist and title, ignoring case, accents and punctuation. */

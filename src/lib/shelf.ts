@@ -1,5 +1,5 @@
 import type { CollectionRecord, Edition } from './records'
-import { EDITION_LABELS, EDITIONS, albumYear, coreTitle, matchKey } from './records'
+import { EDITION_LABELS, EDITIONS, albumYear, coreTitle, matchKey, sameAct } from './records'
 import { sameAlbumTitle } from './listening'
 import { bare } from './releaseLookup'
 import { hash } from './sleeveArt'
@@ -130,6 +130,15 @@ export const sameAlbum = (
   coreTitle(a.title) !== '' &&
   sameAlbumTitle(coreTitle(a.title), coreTitle(b.title))
 
+/** Owned under a longer or shorter name for the same act still counts as owned. */
+export const ownsIt = (
+  r: { artist: string; title: string },
+  a: { artist: string; title: string },
+): boolean =>
+  sameAct(r.artist, a.artist) &&
+  coreTitle(r.title) !== '' &&
+  sameAlbumTitle(coreTitle(r.title), coreTitle(a.title))
+
 const samePressing = (r: Copy, w: Wanted) =>
   w.discogsId && r.discogsReleaseId
     ? r.discogsReleaseId === String(w.discogsId)
@@ -144,7 +153,7 @@ export function ownedCopies<T extends Copy>(
   records: readonly T[],
   found: readonly Wanted[],
 ): { copies: T[]; exact: T | null } {
-  const copies = records.filter((r) => found.some((w) => samePressing(r, w) || sameAlbum(r, w)))
+  const copies = records.filter((r) => found.some((w) => samePressing(r, w) || ownsIt(r, w)))
   const exact = found.length === 1 ? copies.find((r) => samePressing(r, found[0])) : undefined
   return { copies, exact: exact ?? null }
 }

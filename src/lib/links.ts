@@ -8,3 +8,7 @@ export const addUrl = (artist: string, title: string) =>
  */
 export const addByCodeUrl = (code: string, name?: { artist: string; title: string }) =>
   `/record/new?${new URLSearchParams({ code, ...(name && { artist: name.artist, title: name.title }) })}`
+
+/** Opens the album search with what was already typed. */
+export const addSearchUrl = (term: string) =>
+  `/record/new?${new URLSearchParams({ mode: 'search', q: term })}`

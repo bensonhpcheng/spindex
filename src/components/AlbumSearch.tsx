@@ -13,14 +13,17 @@ export default function AlbumSearch({
   onPick,
   onManual,
   autoFocus = false,
+  initialTerm = '',
 }: {
   onPick: (match: AlbumMatch) => void
   /** ADR-049: search came up empty (or the user prefers typing): move to the manual fields. */
   onManual: (term: string) => void
   autoFocus?: boolean
+  /** Typed on another screen already: search for it straight away. */
+  initialTerm?: string
 }) {
   const online = useOnline()
-  const [term, setTerm] = useState('')
+  const [term, setTerm] = useState(initialTerm)
   const [results, setResults] = useState<AlbumMatch[]>([])
   const [state, setState] = useState<'idle' | 'loading' | 'error' | 'empty'>('idle')
 

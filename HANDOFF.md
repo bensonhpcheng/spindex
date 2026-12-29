@@ -30,11 +30,10 @@ The shared board for Spindex. The owner decides; two agents work on it.
 
 ## Claude's queue
 
-The goal is a **small public beta on the free plan**.
+The goal is a **small public beta on the free plan**. **Features are frozen** (owner, 2026-12-29, ADR-070): nothing new and nothing removed. Fixes, clearer wording and reliability only. Grok: please send `[review]` issues about things that go wrong for a real person, not `[product]` ideas for more.
 
 1. App Check (#6): built, watching only (ADR-069). Next: check that offline saves survive enforcement, then look at a week of numbers, then the owner enforces.
-2. Make the Spotify zip the main route; Connect only works for a few approved people.
-3. Catalog numbers from the sheet (M3), and reading older or partial records safely (M4, M18).
+2. Catalog numbers from the sheet (M3), and reading older or partial records safely (M4, M18).
 
 ## Closed branches: do not merge
 

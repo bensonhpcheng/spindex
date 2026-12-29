@@ -1,4 +1,5 @@
-import { filterRecords, sortRecords } from './records'
+import { sortRecords } from './records'
+import { filterRecords } from './search'
 import type { CollectionRecord } from './records'
 import { groupTracks, totalMs } from './tracklist'
 import type { Track } from './tracklist'

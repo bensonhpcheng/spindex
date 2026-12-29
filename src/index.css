@@ -1345,7 +1345,11 @@ label.field .field-label {
   font-size: 1.25rem;
 }
 
-.answer-no a {
+.answer-add {
+  margin: 0.75rem 0 0;
+}
+
+.answer-add a {
   font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 600;

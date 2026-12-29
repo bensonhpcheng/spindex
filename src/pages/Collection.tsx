@@ -10,7 +10,6 @@ import {
   SORT_KEYS,
   SORT_LABELS,
   filterByFormat,
-  filterRecords,
   sortRecords,
 } from '../lib/records'
 import { decadeLabel, filterShelf, readFilter, shelfCounts, writeFilter } from '../lib/shelf'
@@ -19,6 +18,7 @@ import type { FormatFilter } from '../lib/records'
 import type { CollectionRecord, Edition, SortKey } from '../lib/records'
 import type { Member } from '../lib/types'
 import Sleeve from '../components/Sleeve'
+import { filterRecords } from '../lib/search'
 import Icon from '../components/Icon'
 import EmptyShelf from '../components/EmptyShelf'
 

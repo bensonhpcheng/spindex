@@ -42,6 +42,7 @@ interface RecordFormProps {
   mode?: 'search' | 'type'
   /** Looked up straight away. */
   initialCode?: string
+  initialTerm?: string
 }
 
 /** Add and edit share one form, with a live sleeve preview that updates as you type. */
@@ -54,6 +55,7 @@ export default function RecordForm({
   onCancel,
   mode,
   initialCode,
+  initialTerm,
 }: RecordFormProps) {
   const [values, setValues] = useState(initial)
   const [coverStatus, setCoverStatus] = useState<string | null>(null)
@@ -205,6 +207,7 @@ export default function RecordForm({
         {mode !== 'type' && (
           <AlbumSearch
             autoFocus={mode === 'search'}
+            initialTerm={initialTerm}
             onPick={(m) => {
               // Picked by name instead: the scanned label and tracklist no longer apply.
               latestPick.current++
