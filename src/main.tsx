@@ -7,6 +7,7 @@ import { RecordsProvider } from './lib/recordsStore'
 import './index.css'
 import { startUpdates } from './lib/pwa'
 import { readGoogleReturn, watchForGoogleReturn } from './lib/googleRedirect'
+import { openStation } from './lib/station'
 import { finishSpotifyLogin } from './lib/spotifyApi'
 
 startUpdates()
@@ -14,6 +15,8 @@ startUpdates()
 void finishSpotifyLogin()
 readGoogleReturn()
 watchForGoogleReturn()
+
+openStation()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

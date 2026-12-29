@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { Timestamp } from 'firebase/firestore'
 import { useAuth } from '../lib/AuthContext'
 import { useMembers } from '../lib/useMembers'
@@ -9,6 +9,8 @@ import type { CollectionRecord } from '../lib/records'
 import { myMemberId } from '../lib/me'
 import { useListening } from '../lib/listeningStore'
 import { useWakeLock } from '../lib/useWakeLock'
+import { rememberLogged, useFollowPlays, useStation } from '../lib/station'
+import StationRest from '../components/StationRest'
 import Sleeve from '../components/Sleeve'
 import Icon from '../components/Icon'
 import PickForMe from '../components/PickForMe'
@@ -26,22 +28,6 @@ type Toast =
 
 const UNDO_MS = 10_000
 
-/** Station mode hides the app's header and footer so the rack fills the screen. */
-function useStationMode(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(() => localStorage.getItem('spindex.station') === '1')
-  useEffect(() => {
-    document.body.classList.toggle('station', on)
-    return () => document.body.classList.remove('station')
-  }, [on])
-  return [
-    on,
-    (next: boolean) => {
-      localStorage.setItem('spindex.station', next ? '1' : '0')
-      setOn(next)
-    },
-  ]
-}
-
 /**
  * ADR-046: Now Spinning. Built for an iPad left at the turntable: big covers,
  * one tap logs a play, Undo for ten seconds, double taps caught.
@@ -54,9 +40,11 @@ export default function Spin() {
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState<Toast | null>(null)
   const [memberId, setMemberIdState] = useState(() => localStorage.getItem('spindex.spinMember'))
-  const [station, setStation] = useStationMode()
+  const [station, setStation] = useStation()
   const timer = useRef<number | undefined>(undefined)
+  const navigate = useNavigate()
   useWakeLock()
+  useFollowPlays(records, !loading, null)
 
   const listener =
     members.find((m) => m.id === memberId) ??
@@ -84,8 +72,14 @@ export default function Spin() {
   function play(record: CollectionRecord, force = false) {
     if (!accountId || !listener) return
     const minutes = recentRepeat(record)
+    // On the station, tapping what's already on shows it again; it isn't a new play.
+    if (!force && minutes !== null && station) return void navigate(`/spin/${record.id}`)
     if (!force && minutes !== null) return show({ kind: 'repeat', record, minutes })
     const { playId, previous } = logPlay(accountId, record, listener.id)
+    if (station) {
+      rememberLogged({ recordId: record.id, playId, previous, at: Date.now() })
+      return void navigate(`/spin/${record.id}`)
+    }
     show({ kind: 'logged', record, playId, previous, n: (record.playCount ?? 0) + 1 })
     setQuery('')
   }
@@ -189,6 +183,8 @@ export default function Spin() {
       )}
 
       {!query && heard && <Rediscover data={heard} records={records} />}
+
+      {station && <StationRest records={records} />}
 
       {toast && (
         <div className="spin-toast" role="status" aria-live="polite">

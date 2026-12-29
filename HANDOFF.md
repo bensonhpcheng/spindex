@@ -30,6 +30,7 @@ The shared board for Spindex. The owner decides; two agents work on it.
 
 6. Connected services on every device (ADR-071): `src/lib/services.ts` and the `private/services` rule. Can anyone but the person read a token, or can a disconnected one come back?
 7. Scanning what you already own (ADR-072): `src/lib/enrich.ts`. Can a scan change a fact someone typed without them ticking it, or write to the wrong copy?
+8. The station (ADR-073): `src/lib/station.ts`, `src/pages/NowPlaying.tsx`. Can it jump to the wrong record, leave a record that is still playing, or log a play twice?
 
 ## Claude's queue
 

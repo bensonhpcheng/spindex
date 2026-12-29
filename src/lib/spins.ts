@@ -80,6 +80,26 @@ export function sidesOf(r: { tracks?: Track[] | null; format?: string }): Side[]
   }))
 }
 
+/**
+ * ADR-073: which track is playing, worked out from the lengths. -1 when that
+ * can't be told: a length is missing, or they have all ended.
+ */
+export function trackAt(tracks: readonly Track[], elapsed: number): number {
+  let end = 0
+  for (const [i, t] of tracks.entries()) {
+    if (!t.ms) return -1
+    end += t.ms
+    if (elapsed < end) return i
+  }
+  return -1
+}
+
+/** How long after it ended a record nobody touched is taken as put away. */
+export function isPutAway(left: number | null, elapsed: number, moreSides: boolean): boolean {
+  if (left === null) return elapsed > 90 * 60_000
+  return left < -(moreSides ? 45 : 10) * 60_000
+}
+
 // ── Pick for me (ADR-057) ────────────────────────────────────────────────────
 
 export const PICK_MODES = ['any', 'forgotten', 'mellow', 'lively', 'short'] as const

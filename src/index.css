@@ -2411,7 +2411,7 @@ body.now-playing footer {
   display: none;
 }
 
-body.station main {
+body.station:not(.now-playing) main {
   padding-top: max(1rem, env(safe-area-inset-top));
 }
 
@@ -3505,6 +3505,211 @@ body.now-playing {
 
 .np-tracks .track-main {
   flex: 1;
+}
+
+.np-close {
+  display: flex;
+  gap: 0.5rem;
+}
+
+button.np-flip {
+  border: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.np-tracks li[aria-current] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ADR-073: a phone on its side at the turntable. Everything on one screen, big
+   enough to read from the sofa; only the tracklist scrolls. The iPhone 13 leaves
+   about 750 × 370 once the notch and the home bar have had their share. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.now-playing main,
+  body.station:not(.now-playing) main {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  body.now-playing .app {
+    padding-bottom: 0;
+    overflow: clip;
+  }
+
+  body.now-playing .status-nudge {
+    display: none;
+  }
+
+  .np {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    align-content: center;
+    gap: 1.5rem;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0.75rem 0;
+  }
+
+  .np-close {
+    top: 0.75rem;
+  }
+
+  .np-art {
+    width: min(calc(100dvh - 2rem), 42vw);
+    padding-top: 0;
+  }
+
+  .np-body {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 1.5rem);
+    min-height: 0;
+  }
+
+  .np-body .eyebrow {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 2.6rem;
+    margin: 0;
+  }
+
+  .np h2 {
+    display: -webkit-box;
+    flex-shrink: 0;
+    overflow: hidden;
+    font-size: clamp(1.5rem, 3.6vw, 2rem);
+    line-height: 1.15;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .np-artist {
+    flex-shrink: 0;
+    margin: 0.1rem 0 0.5rem;
+    overflow: hidden;
+    font-size: 1.1rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .np-status {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .np-flip,
+  .np-sides {
+    margin: 0;
+  }
+
+  .np-flip.is-over {
+    flex: 1 1 auto;
+    padding: 0.6rem 1rem;
+    font-size: 1.2rem;
+  }
+
+  .np-tracks {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    font-size: 1rem;
+  }
+
+  .np-tracks li {
+    padding: 0.35rem 0;
+  }
+
+  .np-tracks .track-main {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .np-tracks .track-main .muted {
+    margin-left: 0.5rem;
+    font-weight: 400;
+  }
+
+  /* Choosing: one thin row of controls, then covers. */
+  body.station .spin {
+    position: relative;
+    padding: 0.75rem 0;
+  }
+
+  body.station .spin-search {
+    position: absolute;
+    top: 0.75rem;
+    left: 0;
+    width: 40%;
+    margin: 0;
+  }
+
+  body.station .spin-head {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 3rem;
+    margin: 0 0 0.6rem;
+  }
+
+  body.station .spin-head > div:first-child {
+    display: none;
+  }
+
+  body.station .spin-controls {
+    flex-wrap: nowrap;
+  }
+
+  body.station .spin-section {
+    margin: 0.9rem 0 0.5rem;
+  }
+
+  body.station .pick-modes {
+    flex-wrap: nowrap;
+    margin-top: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  body.station .pick-modes > * {
+    flex-shrink: 0;
+  }
+}
+
+.station-rest {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  color: #8d857a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.station-rest-spot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  opacity: 0.6;
+  transition: opacity 0.5s;
+}
+
+.station-rest .sleeve-wrap {
+  width: 110px;
 }
 
 .on-list {

@@ -345,6 +345,14 @@ Architectural decision records and their rationale.
   - *An entry for another pressing* is all or nothing and unticked: mixing two pressings describes neither.
   - *Which copy:* same pressing first, then the chosen owner's; still two, it asks. A CD on the shelf doesn't stop the LP being added.
   - *Cost:* up to three Discogs questions per record you own (search, release, original year).
+- **ADR-073 (The station: a phone on its side at the turntable) — amends ADR-046, ADR-057:** Owner request, 2026-12-29. An old iPhone 13, always charging, in a landscape housing beside the turntable. "Make it practical." This lifts the freeze of ADR-070 for this screen only.
+  - *One tap:* with Station mode on, tapping a cover logs the play and opens Now Playing, where **Undo play** stays for 15 s. Tapping the record that is already on shows it again and logs nothing. Without Station mode, Spin works as before.
+  - *Now Playing:* fits one screen in landscape (`max-height: 500px`); only the tracklist scrolls. The current track is worked out from the track lengths and highlighted; no guess when a length is missing. The flip reminder is now a button that starts the next side. A CD gets a countdown too. The side survives an update's reload.
+  - *Follows other devices:* a play logged on another device signed in to the same shelf opens on the station by itself. No extra reads: it uses the records the page already listens to. Only stations follow.
+  - *Always on:* the picture moves a few pixels a minute. After 5 quiet minutes on the records page the screen goes nearly black with one small moving cover; the first tap only wakes it. A finished record returns to the records after 10 minutes (45 if a side is left, 90 with no lengths).
+  - *Orientation:* the manifest said `portrait`; now `any`. Opening the app on a station goes straight to `/spin`.
+  - *Next, not built:* showing what Spotify is playing when no record is on. Display only: the owner controls Spotify from their own phone.
+  - *Untested:* a real iPhone (rotation, notch, keeping the screen on).
 
 ---
 

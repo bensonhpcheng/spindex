@@ -62,7 +62,8 @@ export default defineConfig({
         theme_color: '#100e0c',
         background_color: '#100e0c',
         display: 'standalone',
-        orientation: 'portrait',
+        // ADR-073: the station's iPhone lies on its side.
+        orientation: 'any',
         start_url: '/spindex/',
         scope: '/spindex/',
         icons: [
