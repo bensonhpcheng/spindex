@@ -8,6 +8,7 @@ import {
   buildRecordUpdate,
   collectionStats,
   filterRecords,
+  parseEdition,
   pressingYearLabel,
   sortRecords,
   sortableName,
@@ -193,6 +194,22 @@ describe('sleeveArt', () => {
       expect(art.hueB).toBeLessThan(360)
       expect(PATTERNS).toContain(art.pattern)
     }
+  })
+})
+
+describe('parseEdition', () => {
+  it('keeps the usual labels and shorthand', () => {
+    expect(parseEdition('')).toBe('standard')
+    expect(parseEdition('Live album')).toBe('live')
+    expect(parseEdition('Shop exclusive')).toBe('exclusive')
+    expect(parseEdition('Limited edition')).toBe('limited')
+    expect(parseEdition('Reissue / remaster')).toBe('reissue')
+  })
+
+  it('does not match edition words inside unrelated text', () => {
+    expect(parseEdition('Olive green')).toBeNull()
+    expect(parseEdition('Restored copy')).toBeNull()
+    expect(parseEdition('Unlimited')).toBeNull()
   })
 })
 
