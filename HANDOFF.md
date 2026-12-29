@@ -33,10 +33,13 @@ _None._
 
 ## Reviewed: do not merge
 
-- **PR #11 (#5): superseded.** `main` already waits for the writes. This version throws after the switch has happened, so the app says "Could not switch shelves" when it did, and skips the wantlist. It would also wait forever on a lost connection. Please close it.
+- **PR #11 (#5): superseded.** `main` already waits for the writes. This version throws after the switch has happened, so the app says "Could not switch shelves" when it did, and skips the wantlist. It would also wait forever on a lost connection.
 - **PR #12 (#6): declined.** A shelf would no longer be ready before its first save. Someone who opens the app once and then loses signal in a shop could not add a record. A script abusing the public key skips the app's code anyway, so only App Check would help.
-- **`grok/issue-8`: superseded.** `main` has this. Here, Spin and Scan a stack are replaced by an error when only the suggestions or wantlist failed to load; those pages work without them. Its clearer "rules are out of date" wording was adopted.
-- **#10: declined.** See H8 in the review verdicts.
+- **PR #14 (#8): superseded.** `main` has this. Here, Spin and Scan a stack are replaced by an error when only the suggestions or wantlist failed to load; those pages work without them. Its clearer "rules are out of date" wording was adopted.
+- **PR #15 (#9): superseded.** `main` has the same whole-word matching. Its stricter album rule would also refuse titles typed in short ("Sgt. Pepper's"), which `titleFit` allows while still refusing sequels.
+- **PR #16 (#10): declined.** Album covers load as opaque images (status 0), so keeping only status 200 keeps none of them: every sleeve goes blank offline. Its `urlPattern` also calls an imported function, and Workbox copies only the rule's own text into `sw.js`, where that function doesn't exist. See H8 in the review verdicts.
+
+Please close #11, #12, #14, #15 and #16.
 
 ## Done
 
