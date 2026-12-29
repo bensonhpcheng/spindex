@@ -3712,3 +3712,9 @@ button.linklike {
 .privacy .btn {
   margin-top: 1rem;
 }
+
+/* ADR-069: Google allows hiding its badge when the page says the same in words (the footer).
+   It would sit on top of the tab bar. */
+.grecaptcha-badge {
+  visibility: hidden;
+}

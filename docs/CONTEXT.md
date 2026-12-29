@@ -326,6 +326,10 @@ Architectural decision records and their rationale.
   - *Full read anyway:* shelves under 30 records, more than 60 changes, a missing copy, or a week since the last one.
   - *The offline copy is never trimmed*, or a missing record would read as "you don't own this".
 - **ADR-068 (Privacy page and downloading your records):** Both are expected of a public app. The page (`/privacy`, readable signed out) must stay true: change it when a service is added. The download uses the template's own columns, so it can be imported again.
+- **ADR-069 (App Check, watching only for now):** The live site proves to Firebase that requests come from the app, using reCAPTCHA Enterprise (`src/lib/appCheck.ts`). The site key is public and tied to the domain; previews and tests run without it.
+  - *Firebase's own provider waits forever* when Google's script is blocked or offline, and sign-in and the database wait with it. Ours gives up after 4 seconds, carries on without proof, and tries again later.
+  - *Before enforcing:* requests without proof are refused then. That includes people whose browser blocks reCAPTCHA. Look at the share of verified requests in the console first, and test that a record saved offline survives a refused upload and goes up once there is proof.
+  - *Quota:* 10,000 free checks a month, one per device each time its token runs out. Set the token's life to a day, not the default hour.
 
 ---
 

@@ -5,7 +5,7 @@ export default function Privacy() {
   return (
     <section className="privacy">
       <h2>Your privacy</h2>
-      <p>Spindex is a free hobby project. No ads, no tracking, and nothing is sold.</p>
+      <p>Spindex is a free hobby project. No ads, no visitor statistics, and nothing is sold.</p>
 
       <h3>What Spindex keeps</h3>
       <ul>
@@ -32,6 +32,10 @@ export default function Privacy() {
         <li>
           It is stored with Google Firebase. The person who runs Spindex can technically see what is
           in the database.
+        </li>
+        <li>
+          Google reCAPTCHA checks that you&rsquo;re a person and not a script. For that, Google
+          receives details about your browser and how you use the page.
         </li>
         <li>
           To find covers, tracks and prices, your browser sends artist and album names or barcodes

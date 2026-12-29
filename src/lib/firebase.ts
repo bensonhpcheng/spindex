@@ -6,6 +6,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore'
+import { startAppCheck } from './appCheck'
 
 const required = [
   'VITE_FIREBASE_API_KEY',
@@ -35,6 +36,9 @@ export const app = initializeApp({
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 })
+
+// Before anything that talks to Firebase, or the first requests go without it.
+startAppCheck(app)
 
 export const auth = getAuth(app)
 

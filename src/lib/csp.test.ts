@@ -12,6 +12,7 @@ describe('Content-Security-Policy', () => {
     expect(CONTENT_SECURITY_POLICY).toContain('https://firestore.googleapis.com')
     expect(CONTENT_SECURITY_POLICY).toContain('https://musicbrainz.org')
     expect(CONTENT_SECURITY_POLICY).toContain('https://itunes.apple.com')
+    expect(CONTENT_SECURITY_POLICY).toContain('https://content-firebaseappcheck.googleapis.com')
     expect(CONTENT_SECURITY_POLICY).toContain("object-src 'none'")
   })
 
