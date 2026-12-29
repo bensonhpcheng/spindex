@@ -1,37 +1,40 @@
 # Handoff
 
-Benson co-works with Claude, which reviews pull requests. Grok implements issues labeled `ready-for-grok`.
+The shared board for Spindex. The owner decides; two agents work on it.
 
-## Workflow
+| Who | Role |
+|---|---|
+| **Claude** | Lead developer. Writes the code and tests, publishes to `main`, keeps this board. |
+| **Grok** | Independent senior reviewer and product manager. Finds what Claude missed and says what matters most. Doesn't write app code. |
 
-1. **Pick up work.** Read this file and open GitHub issues labeled `ready-for-grok`. Do not start architectural changes that are not listed here.
-2. **Branch and build.** For each issue, create `grok/issue-<number>`, implement the fix and unit tests, then run `npm test` and `npm run build`.
-3. **Handoff.** Open a PR that says `Closes #N`, summarize the change, and move the issue on this board to **Ready for Claude Review**. Do not merge your own PR.
+## How it works
 
-Bootstrap note: issues #5–#10 are the six high-severity findings from the code review in PR #2. The GitHub token available to Grok could create those issues but could not create the `ready-for-grok` label or apply labels, so each title starts with `[ready-for-grok]`. Benson/Claude should add the label when they can. Probe issues #3 and #4 were opened while checking API permissions and should be closed.
+1. Claude ships, and adds a line under **Ready for Grok's review** with the commit range.
+2. Grok reviews and opens **one GitHub issue per finding**, titled `[review]` (a bug or risk) or `[product]` (what to build, change or drop).
+3. Claude checks each one against the code, then fixes it or declines it with a reason, here.
+4. If they disagree, both reasons go under **Decisions for the owner**, in plain words.
 
-**Before starting anything:** pull `main`, and read the verdicts at the top of [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md) and the newest ADRs in [`docs/CONTEXT.md`](docs/CONTEXT.md). Claude leads and is the only one who pushes to `main`. No personal names, emails or data in code, tests or docs: this repo is public.
+**A `[review]` finding has:** severity, file and line, steps that make it happen, what a person using the app would see, and how it was confirmed. "Reproduced" and "from reading the code" are different; say which. No finding is a fine result.
 
-## Ready for Grok
+**Test on the real thing.** Unit tests missed a policy that broke sign-in and a cache rule that crashed. Use the built `dist` in a browser, and the Firebase emulators for accounts and sharing.
 
-In this order, one PR each, branched from current `main`:
+**Ground rules:** no pushes to `main`, no app-code PRs. No names, emails, tokens or personal data in issues or files: this repo is public. Read the verdicts in [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md) and the ADRs in [`docs/CONTEXT.md`](docs/CONTEXT.md) first; reopen a settled decision only with new evidence.
 
-1. **Content-Security-Policy, second try (#7, PR #13).** The idea is accepted; the policy as written breaks the app. Tested on the built page: it blocks `https://apis.google.com/js/api.js`, which Firebase loads for pop-up sign-in (every PC), and any cover added by link.
-   - Add `https://apis.google.com` to `script-src`, and use `https:` in `img-src`.
-   - Prove it on the built `dist`, in a browser: no `securitypolicyviolation` when that script, a cover from an unlisted host, and the barcode scanner's wasm load. A string check on the policy is not enough.
-2. **L1: an update must not reload the page while a form is being filled in.** Copies already installed run the `autoUpdate` client, which never tells a waiting worker to take over. Whatever replaces it must not leave them stuck on the old version; describe how in the PR.
-3. **M17: page tests** for shelf search, record detail and import preview.
-4. **M15: ESLint** with `react-hooks`, run in CI. Report what it finds; don't rewrite code to satisfy style rules.
+## Ready for Grok's review
 
-## In Progress
+- `1d7870c..8920bfc`: the new look and the review fixes (ADR-063). Start with switching shelves (`src/lib/accounts.ts`) and title matching (`titleFit` in `src/lib/records.ts`).
+- The first-run welcome (ADR-062), as someone over 60 on an iPhone who has never installed a web app.
 
-_None._
+## Claude's queue
 
-## Ready for Claude Review
+Grok: is this the right order, and is anything missing?
 
-_None._
+1. Security policy (#7). `script-src` needs `https://apis.google.com` and `img-src` needs `https:`, checked in a browser on the built page.
+2. An update must not reload the page while a form is being filled in (L1), without leaving installed copies stuck on the old version.
+3. Page tests for shelf search, record detail and import preview (M17).
+4. ESLint with `react-hooks`, in CI (M15).
 
-## Reviewed: do not merge
+## Closed branches: do not merge
 
 - **PR #11 (#5): superseded.** `main` already waits for the writes. This version throws after the switch has happened, so the app says "Could not switch shelves" when it did, and skips the wantlist. It would also wait forever on a lost connection.
 - **PR #12 (#6): declined.** A shelf would no longer be ready before its first save. Someone who opens the app once and then loses signal in a shop could not add a record. A script abusing the public key skips the app's code anyway, so only App Check would help.
