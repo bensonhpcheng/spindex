@@ -353,6 +353,10 @@ Architectural decision records and their rationale.
   - *Orientation:* the manifest said `portrait`; now `any`. Opening the app on a station goes straight to `/spin`.
   - *Next, not built:* showing what Spotify is playing when no record is on. Display only: the owner controls Spotify from their own phone.
   - *Untested:* a real iPhone (rotation, notch, keeping the screen on).
+- **ADR-074 (The barcode reader always comes with the app) — amends ADR-054, ADR-064:** Owner report, 2027-01-01: on an iPhone the camera opened, then "The scanner could not load".
+  - *Found:* the 1 MB reader was downloaded when the scanner opened. zxing-wasm remembers a failed load for as long as the page lives, so one dropped download broke scanning until the app was fully closed, even with signal back. Its helper file also changed name with every release, and the old one is a 404 once a new version is published.
+  - *Now:* the helper is part of the main file and the reader is precached with the app (its name only changes when the library does). A failed start is tried twice, then offers **Try again**, which really starts over. Single bad frames are skipped. The camera is let go when reading can't start, and the reason is shown in small text.
+  - *Not proven:* which of the two the owner's iPhone hit, or whether it was something else. The small text will say if it happens again.
 
 ---
 

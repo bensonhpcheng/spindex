@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon'
+import { ReaderError, loadReader, readFrame, readPhoto } from '../lib/barcodeReader'
 import { useHoldUpdate } from '../lib/updateHold'
 
 interface BarcodeScannerProps {
@@ -18,8 +19,11 @@ const PROBLEMS: Record<Problem, string> = {
   denied:
     'Spindex isn’t allowed to use the camera. Allow it in your browser’s settings for this site, or take a photo of the barcode instead.',
   'no-camera': 'No camera is available here. You can use a photo of the barcode instead.',
-  reader: 'The scanner could not load. Check your connection, or type the number in.',
+  reader: 'The barcode reader didn’t start. Check your connection, then try again.',
 }
+
+/** A frame can fail on its own; this many in a row means reading doesn't work here. */
+const MAX_BAD_FRAMES = 10
 
 /** ADR-054: full-screen camera that closes itself on the first barcode it reads twice. */
 export default function BarcodeScanner({
@@ -31,6 +35,9 @@ export default function BarcodeScanner({
   const video = useRef<HTMLVideoElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
+  /** Why the reader failed, small, so a screenshot tells us. */
+  const [detail, setDetail] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   useHoldUpdate()
   const [note, setNote] = useState<string | null>(null)
   // The camera starts once; the latest callbacks are read when a code is found.
@@ -41,6 +48,10 @@ export default function BarcodeScanner({
     let live = true
     let stream: MediaStream | null = null
     dialog.current?.focus()
+    const release = () => stream?.getTracks().forEach((t) => t.stop())
+    // Starts while the camera does; the failure is handled below.
+    const reader = loadReader()
+    reader.catch(() => undefined)
 
     void (async () => {
       try {
@@ -60,11 +71,18 @@ export default function BarcodeScanner({
       await el.play().catch(() => undefined)
 
       try {
-        const { readFrame } = await import('../lib/barcodeReader')
+        await reader
+        let bad = 0
         let last: string | null = null
         let sent: string | null = null
         while (live) {
-          const code = await readFrame(el)
+          let code: string | null = null
+          try {
+            code = await readFrame(el)
+            bad = 0
+          } catch (err) {
+            if (++bad >= MAX_BAD_FRAMES) throw err
+          }
           if (!live) return
           // The same number twice running: one blurred frame can't pick the wrong album.
           if (code && code === last && code !== sent) {
@@ -75,8 +93,11 @@ export default function BarcodeScanner({
           if (code) last = code
           await new Promise((r) => setTimeout(r, 150))
         }
-      } catch {
-        if (live) setProblem('reader')
+      } catch (err) {
+        if (!live) return
+        release()
+        setDetail((err as Error).message)
+        setProblem('reader')
       }
     })()
 
@@ -84,23 +105,30 @@ export default function BarcodeScanner({
     window.addEventListener('keydown', onKey)
     return () => {
       live = false
-      stream?.getTracks().forEach((t) => t.stop())
+      release()
       window.removeEventListener('keydown', onKey)
     }
-  }, [keepOpen])
+  }, [keepOpen, attempt])
+
+  function retry() {
+    setProblem(null)
+    setDetail(null)
+    setNote(null)
+    setAttempt((n) => n + 1)
+  }
 
   async function onPhoto(file: File | undefined) {
     if (!file) return
     setNote('Reading the photo…')
     try {
-      const { readPhoto } = await import('../lib/barcodeReader')
       const code = await readPhoto(file)
       if (code) {
         setNote(null)
         return onCode(code)
       }
       setNote('No barcode found in that photo. Try closer, straight on and in good light.')
-    } catch {
+    } catch (err) {
+      if (err instanceof ReaderError) return setNote(PROBLEMS.reader)
       setNote('That photo could not be read. Try another, or type the number in.')
     }
   }
@@ -127,8 +155,14 @@ export default function BarcodeScanner({
             ? PROBLEMS[problem]
             : (status ?? 'Fit the barcode in the frame, about 15–20 cm (6–8 in) away.')}
         </p>
+        {problem && detail && <p className="scanner-detail">{detail}</p>}
         {note && <p role="status">{note}</p>}
         <div className="scanner-actions">
+          {problem === 'reader' && (
+            <button type="button" className="btn btn-primary" onClick={retry}>
+              Try again
+            </button>
+          )}
           <label className="btn file-btn">
             Use a photo
             <input

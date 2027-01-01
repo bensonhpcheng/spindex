@@ -2775,6 +2775,16 @@ body.station:not(.now-playing) main {
   margin: 0 0 0.75rem;
 }
 
+.scanner-actions .btn {
+  padding-inline: 0.9rem;
+  white-space: nowrap;
+}
+
+.scanner-panel .scanner-detail {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
 .scanner-actions {
   display: flex;
   justify-content: center;

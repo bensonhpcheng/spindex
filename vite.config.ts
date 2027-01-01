@@ -79,7 +79,8 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['sw-takeover.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // wasm: the barcode reader, so scanning never waits on a download (ADR-074).
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,wasm}'],
         globIgnores: ['sw-takeover.js'],
         // The Firebase SDK bundle is large; precache it anyway — offline is P0.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
