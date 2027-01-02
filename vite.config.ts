@@ -90,6 +90,8 @@ export default defineConfig({
             // Not Spotify's: their terms don't allow keeping it (ADR-059).
             urlPattern: ({ request, url }) =>
               request.destination === 'image' &&
+              // Photos looked at while choosing a pressing would push real covers out (ADR-075).
+              request.referrerPolicy !== 'no-referrer' &&
               !/(^|\.)(scdn\.co|spotifycdn\.com)$/.test(url.hostname),
             handler: 'CacheFirst',
             options: {

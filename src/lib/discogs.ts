@@ -90,6 +90,7 @@ interface DgArtist {
 }
 interface DgFormat {
   name?: string
+  qty?: string
   text?: string
   descriptions?: string[]
 }
@@ -104,6 +105,7 @@ interface DgHit {
   formats?: DgFormat[]
   barcode?: string[]
   thumb?: string
+  cover_image?: string
 }
 interface DgTrack {
   position?: string
@@ -124,6 +126,10 @@ export interface DgRelease {
   formats?: DgFormat[]
   genres?: string[]
   images?: { type?: string; uri?: string }[]
+  released_formatted?: string
+  identifiers?: { type?: string; value?: string; description?: string }[]
+  companies?: { name?: string; entity_type_name?: string }[]
+  notes?: string
   tracklist?: DgTrack[]
 }
 
@@ -146,6 +152,18 @@ function formatOf(formats: readonly DgFormat[] = []): Format | null {
   if (names.some((n) => /vinyl|shellac|lathe cut|flexi/i.test(n))) return 'vinyl'
   if (names.some((n) => /^(cd|cdr|sacd|hybrid)/i.test(n))) return 'cd'
   return null
+}
+
+/** "2×Vinyl, LP, Album, Reissue". The free text, mostly the color, is in `variant`. */
+function formatLine(formats: readonly DgFormat[] = []): string | null {
+  const line = formats
+    .map((f) =>
+      [Number(f.qty) > 1 ? `${f.qty}×${f.name ?? ''}` : f.name, ...(f.descriptions ?? [])]
+        .filter(Boolean)
+        .join(', '),
+    )
+    .join(' + ')
+  return line.slice(0, 200) || null
 }
 
 /** Descriptions worth keeping as edition details; "LP", "Album", "Stereo" say nothing new. */
@@ -197,6 +215,8 @@ function fromHit(h: DgHit, wanted?: string): Pressing {
     catalogNo,
     country: h.country || null,
     coverUrl: h.thumb || null,
+    bigCover: h.cover_image || null,
+    formatLine: formatLine(h.formats),
   }
 }
 
@@ -319,12 +339,62 @@ export async function searchPressings(
   return { list, rejected }
 }
 
+/** ADR-075: what tells one pressing from the next, beyond what a search shows. */
+export interface PressingDetails {
+  photos: string[]
+  /** "12 Mar 2016", when more than the year is known. */
+  released: string | null
+  pressedBy: string | null
+  /** What's scratched or stamped in by the label, with the side when given. */
+  runouts: string[]
+  notes: string | null
+}
+
+/** Read while choosing, so the one chosen isn't asked for again. Gone when the app closes. */
+const releases = new Map<number, DgRelease>()
+const MAX_KEPT = 100
+
+export function detailsOf(r: DgRelease): PressingDetails {
+  const plant = (r.companies ?? []).filter((c) =>
+    /^pressed (by|at)$/i.test(c.entity_type_name ?? ''),
+  )
+  return {
+    photos: (r.images ?? []).flatMap((i) => (i.uri ? [i.uri] : [])).slice(0, 12),
+    released: r.released_formatted?.trim() || null,
+    pressedBy: [...new Set(plant.map((c) => cleanArtist(c.name ?? '')))].join(', ') || null,
+    runouts: (r.identifiers ?? [])
+      .filter((i) => /matrix|runout/i.test(i.type ?? '') && i.value)
+      .map((i) => (i.description ? `${i.description}: ${i.value}` : i.value!))
+      .slice(0, 12),
+    notes: r.notes?.trim().slice(0, 1500) || null,
+  }
+}
+
+export const detailsKept = (p: Pressing): PressingDetails | null => {
+  const r = p.discogsId ? releases.get(p.discogsId) : undefined
+  return r ? detailsOf(r) : null
+}
+
+/** Null when there is nowhere to ask: not a Discogs match, or not connected. */
+export async function readDetails(p: Pressing, f: Fetch = fetch): Promise<PressingDetails | null> {
+  const login = discogsLogin()
+  if (!p.discogsId || !login) return null
+  const kept = detailsKept(p)
+  if (kept) return kept
+  const release = await ask<DgRelease>(`/releases/${p.discogsId}`, login.token, f)
+  if (releases.size >= MAX_KEPT) releases.delete(releases.keys().next().value!)
+  releases.set(p.discogsId, release)
+  return detailsOf(release)
+}
+
 /** The chosen search result in full: tracklist, genres and large cover. Falls back to what we had. */
 export async function completePressing(p: Pressing, f: Fetch = fetch): Promise<Pressing> {
   const login = discogsLogin()
   if (!p.discogsId || p.tracks || !login) return p
   try {
-    const release = await ask<DgRelease>(`/releases/${p.discogsId}`, login.token, f)
+    const release =
+      releases.get(p.discogsId) ??
+      (await ask<DgRelease>(`/releases/${p.discogsId}`, login.token, f))
     return fromRelease(release, p.catalogNo ?? undefined)
   } catch {
     return p

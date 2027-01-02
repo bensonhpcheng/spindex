@@ -34,6 +34,10 @@ export interface Pressing {
   /** Discogs' id for the album itself, across versions. */
   masterId?: number | null
   genres?: string[]
+  /** "2×Vinyl, LP, Reissue": how many of what, as Discogs describes it. */
+  formatLine?: string | null
+  /** A larger picture than `coverUrl`, for looking closely. */
+  bigCover?: string | null
   /** Present once the full Discogs release has been read. */
   tracks?: Track[]
 }

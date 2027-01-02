@@ -13,13 +13,15 @@ import type { CollectionRecord, Format } from '../lib/records'
 import { pressingLine, readCode } from '../lib/releaseLookup'
 import { MAX_CHOICES, MAX_STACK, loadStack, saveStack } from '../lib/stack'
 import type { StackItem } from '../lib/stack'
+import { inCommon } from '../lib/pressingFacts'
 import { findTracklist, tracksForRelease } from '../lib/tracklist'
 import { useOnline } from '../lib/useOnline'
 import { fulfilled } from '../lib/wants'
 import { removeWant, useWants } from '../lib/wantsStore'
 import type { Member } from '../lib/types'
 import BarcodeScanner from '../components/BarcodeScanner'
-import CopyPicker, { PressingPicker } from '../components/CopyPicker'
+import CopyPicker from '../components/CopyPicker'
+import PressingChooser, { PressingChoice } from '../components/PressingChooser'
 import DiscogsCredit from '../components/DiscogsCredit'
 import Icon from '../components/Icon'
 import Sleeve from '../components/Sleeve'
@@ -34,6 +36,33 @@ const targetOf = (records: readonly CollectionRecord[], i: StackItem, owner: str
     ? { kind: 'new', other: null }
     : findTarget(records, i.picked ? [i.list[i.pick]] : i.list, owner, i.copy)
 
+/** Several pressings, and nobody has said which. */
+const needsPick = (i: StackItem) =>
+  i.state === 'found' && i.list.length > 1 && !i.picked && !i.unsure
+
+const planOf = (i: StackItem, target: Target | null) =>
+  target?.kind === 'copy' && i.known ? planUpdate(target.record, i.known) : null
+
+/** ADR-075: the pile in order of what it needs from you. */
+const GROUPS = {
+  waiting: 'Looking up',
+  choose: 'Which one is it?',
+  update: 'Updates to records you have',
+  add: 'New to your shelf',
+  missing: 'Not found',
+  same: 'Already complete',
+} as const
+type Group = keyof typeof GROUPS
+
+function groupOf(i: StackItem, target: Target | null): Group {
+  if (i.state === 'waiting') return 'waiting'
+  if (i.state !== 'found') return 'missing'
+  if (needsPick(i) || target?.kind === 'which') return 'choose'
+  if (target?.kind !== 'copy') return 'add'
+  const plan = planOf(i, target)
+  return plan && !plan.fills.length && !plan.replaces.length ? 'same' : 'update'
+}
+
 /** ADR-057, 072: scan record after record, check the list once, then add and update together. */
 export default function Stack() {
   const navigate = useNavigate()
@@ -44,6 +73,8 @@ export default function Stack() {
   const online = useOnline()
   const [items, setItems] = useState<StackItem[]>(loadStack)
   const [scanning, setScanning] = useState(false)
+  /** The record whose pressing is being picked; `run` carries on with the next one. */
+  const [choosing, setChoosing] = useState<{ code: string; run: number } | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [ownerId, setOwnerId] = useState<string | null>(null)
   const [format, setFormat] = useState<Format>('vinyl')
@@ -124,15 +155,16 @@ export default function Stack() {
         }
         const base = { list: list.slice(0, MAX_CHOICES), pick: 0 }
         const target = findTarget(shelf.current, base.list, ownerNow.current)
+        const many = list.length > 1 ? ` ${list.length} pressings: pick yours later.` : ''
         if (target.kind === 'new') {
           patch(code, { ...base, state: 'found', include: true })
-          return setStatus(`✓ ${list[0].title}. New. Next record…`)
+          return setStatus(`✓ ${list[0].title}. New.${many} Next record…`)
         }
         patch(code, base)
         const useful = await compare(code)
         patch(code, { state: 'found' })
         setStatus(
-          `✓ ${list[0].title}. You have it${useful ? '; there’s something to update' : ''}. Next record…`,
+          `✓ ${list[0].title}. You have it${useful ? '; there’s something to update' : ''}.${pile.current.some((i) => i.code === code && needsPick(i)) ? many : ''} Next record…`,
         )
       } catch {
         patch(code, { state: 'failed' })
@@ -173,6 +205,17 @@ export default function Stack() {
       .join(', ') || 'Nothing to save'
   const waiting = items.filter((i) => i.state === 'waiting').length
 
+  const toPick = items.filter(needsPick)
+  const beingPicked = items.find((i) => i.code === choosing?.code)
+  const pickedFrom = beingPicked && targetOf(records, beingPicked, owner)
+
+  function chosen(next: Partial<StackItem>) {
+    if (!choosing) return
+    answer(choosing.code, next)
+    const following = choosing.run ? pile.current.find(needsPick) : undefined
+    setChoosing(following ? { code: following.code, run: choosing.run + 1 } : null)
+  }
+
   async function save() {
     const todo = ready
     const tally = { added: 0, updated: 0 }
@@ -193,7 +236,11 @@ export default function Stack() {
         setSaving({ done: n + 1, of: todo.length })
         continue
       }
-      const p = await completePressing(item.list[item.pick])
+      // Not said which: only what they all share, never a guess at the pressing.
+      const p =
+        needsPick(item) || item.unsure
+          ? inCommon(item.list)
+          : await completePressing(item.list[item.pick])
       const [year, coverOk] = await Promise.all([
         firstYear(p),
         p.coverUrl ? imageLoads(p.coverUrl) : false,
@@ -305,23 +352,51 @@ export default function Stack() {
         </p>
       )}
 
-      {items.length > 0 && (
-        <ul className="stack-list">
-          {items.map((i) => (
-            <Row
-              key={i.code}
-              item={i}
-              target={i.state === 'found' ? targetOf(records, i, owner) : null}
-              members={members}
-              disabled={saving !== null}
-              onChange={(next) => patch(i.code, next)}
-              onAnswer={(next) => answer(i.code, next)}
-              onRetry={() => lookUp(i.code)}
-              onRemove={() => change((all) => all.filter((x) => x.code !== i.code))}
-            />
-          ))}
-        </ul>
+      {toPick.length > 1 && (
+        <p>
+          <button
+            type="button"
+            className="btn"
+            disabled={saving !== null}
+            onClick={() => setChoosing({ code: toPick[0].code, run: 1 })}
+          >
+            Pick the pressings, one by one ({toPick.length})
+          </button>
+        </p>
       )}
+
+      {(Object.keys(GROUPS) as Group[]).map((g) => {
+        const rows = items
+          .map((item) => ({
+            item,
+            target: item.state === 'found' ? targetOf(records, item, owner) : null,
+          }))
+          .filter((x) => groupOf(x.item, x.target) === g)
+        if (!rows.length) return null
+        return (
+          <section key={g}>
+            <h3 className="stack-group">
+              {GROUPS[g]} <span className="muted">({rows.length})</span>
+            </h3>
+            <ul className="stack-list">
+              {rows.map(({ item: i, target }) => (
+                <Row
+                  key={i.code}
+                  item={i}
+                  target={target}
+                  members={members}
+                  disabled={saving !== null}
+                  onChange={(next) => patch(i.code, next)}
+                  onAnswer={(next) => answer(i.code, next)}
+                  onChoose={() => setChoosing({ code: i.code, run: 0 })}
+                  onRetry={() => lookUp(i.code)}
+                  onRemove={() => change((all) => all.filter((x) => x.code !== i.code))}
+                />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
       {items.some((i) => i.list[0]?.discogsId) && <DiscogsCredit />}
 
       {items.length > 0 && (
@@ -342,6 +417,22 @@ export default function Stack() {
         </div>
       )}
 
+      {beingPicked && choosing && (
+        <PressingChooser
+          key={beingPicked.code}
+          list={beingPicked.list}
+          entry={pickedFrom?.kind === 'copy' ? pickedFrom.record : undefined}
+          progress={
+            choosing.run && toPick.length + choosing.run > 2
+              ? `${choosing.run} of ${choosing.run - 1 + toPick.length}`
+              : undefined
+          }
+          onPick={(pick) => chosen({ pick, picked: true, unsure: false })}
+          onUnsure={() => chosen({ pick: 0, picked: false, unsure: true })}
+          onClose={() => setChoosing(null)}
+        />
+      )}
+
       {scanning && (
         <BarcodeScanner keepOpen status={status} onCode={add} onClose={() => setScanning(false)} />
       )}
@@ -356,6 +447,7 @@ function Row({
   disabled,
   onChange,
   onAnswer,
+  onChoose,
   onRetry,
   onRemove,
 }: {
@@ -365,12 +457,13 @@ function Row({
   disabled: boolean
   onChange: (next: Partial<StackItem>) => void
   onAnswer: (next: Partial<StackItem>) => void
+  onChoose: () => void
   onRetry: () => void
   onRemove: () => void
 }) {
   const p = item.list[item.pick]
   const copy = target?.kind === 'copy' ? target : null
-  const plan = copy && item.known ? planUpdate(copy.record, item.known) : null
+  const plan = planOf(item, target)
   const has = target !== null && target.kind !== 'new'
   // Nothing to tick when there is nothing to do, or it isn't clear to which copy.
   const idle = has && (!plan || (!plan.fills.length && !(item.replace && plan.replaces.length)))
@@ -391,28 +484,16 @@ function Row({
             <span className="list-artist">{p.artist}</span>
             {item.list.length === 1 ? (
               <span className="pressing-line">{pressingLine(p)}</span>
-            ) : has ? (
-              copy && (
-                <PressingPicker
+            ) : (
+              target?.kind !== 'which' && (
+                <PressingChoice
                   list={item.list}
                   pick={item.picked ? item.pick : null}
+                  unsure={item.unsure}
                   disabled={disabled}
-                  onPick={(pick) => onAnswer({ pick, picked: true })}
+                  onOpen={onChoose}
                 />
               )
-            ) : (
-              <select
-                value={item.pick}
-                disabled={disabled}
-                aria-label={`Which pressing of ${p.title}`}
-                onChange={(e) => onChange({ pick: Number(e.target.value) })}
-              >
-                {item.list.map((x, i) => (
-                  <option key={i} value={i}>
-                    {pressingLine(x) || x.title}
-                  </option>
-                ))}
-              </select>
             )}
             {has && (
               <span className="badge">
@@ -434,6 +515,7 @@ function Row({
             )}
             {plan && (
               <UpdatePreview
+                record={copy!.record}
                 plan={plan}
                 replace={Boolean(item.replace)}
                 disabled={disabled}

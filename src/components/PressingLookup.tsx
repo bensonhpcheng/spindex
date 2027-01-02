@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DiscogsNeeded, DiscogsRejected, completePressing, searchPressings } from '../lib/discogs'
-import { pressingLine, readCode } from '../lib/releaseLookup'
+import { inCommon } from '../lib/pressingFacts'
+import { readCode } from '../lib/releaseLookup'
 import type { Pressing, SleeveCode } from '../lib/releaseLookup'
 import type { Format } from '../lib/records'
 import { useOnline } from '../lib/useOnline'
 import BarcodeScanner from './BarcodeScanner'
-import DiscogsCredit from './DiscogsCredit'
 import Icon from './Icon'
-import Sleeve from './Sleeve'
+import PressingChooser from './PressingChooser'
 
 interface PressingLookupProps {
   /** The format chosen on the form: its pressings are listed first. */
@@ -46,7 +46,7 @@ export default function PressingLookup({
   const latest = useRef(0)
   const asked = useRef('')
 
-  const [filter, setFilter] = useState('')
+  const [open, setOpen] = useState(true)
   const [rejected, setRejected] = useState(false)
 
   async function pick(p: Pressing) {
@@ -72,7 +72,7 @@ export default function PressingLookup({
       const { list, rejected } = await searchPressings(code, format)
       if (run !== latest.current) return
       setRejected(rejected)
-      setFilter('')
+      setOpen(true)
       if (list.length === 1) await pick(list[0])
       else setState(list.length ? { kind: 'choose', list } : { kind: 'none', code })
     } catch (err) {
@@ -88,15 +88,6 @@ export default function PressingLookup({
     // Once, on arrival. A later search is the person's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
-  const shown =
-    state.kind === 'choose'
-      ? state.list.filter((p) => {
-          const text = ` ${p.artist} ${p.title} ${pressingLine(p)}`.toLowerCase()
-          return words.every((w) => text.includes(` ${w}`)) // whole words from the start: "us", not "music"
-        })
-      : []
 
   if (!online) return null
 
@@ -182,8 +173,10 @@ export default function PressingLookup({
         )}
         {state.kind === 'choose' && (
           <p className="small">
-            <strong>{state.list.length} pressings share this number.</strong> Pick yours, or the
-            closest.{' '}
+            <strong>{state.list.length} pressings share this number.</strong>{' '}
+            <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
+              Pick yours
+            </button>{' '}
             <button type="button" className="linklike" onClick={() => setState({ kind: 'idle' })}>
               None of these
             </button>
@@ -191,37 +184,14 @@ export default function PressingLookup({
         )}
       </div>
 
-      {state.kind === 'choose' && state.list.length > 8 && (
-        <input
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-          placeholder="Narrow it down: US 1970, green…"
-          aria-label="Narrow down the pressings"
-          autoComplete="off"
+      {state.kind === 'choose' && open && (
+        <PressingChooser
+          list={state.list}
+          onPick={(n) => void pick(state.list[n])}
+          onUnsure={() => void pick(inCommon(state.list))}
+          onClose={() => setOpen(false)}
         />
       )}
-      {state.kind === 'choose' && shown.length === 0 && (
-        <p className="muted small">None of the {state.list.length} match that.</p>
-      )}
-      {shown.length > 0 && (
-        <ul className="album-results pressing-results">
-          {shown.map((p) => (
-            <li key={p.discogsId ?? p.releaseId ?? p.title}>
-              <button type="button" onClick={() => void pick(p)}>
-                <Sleeve artist={p.artist} title={p.title} coverUrl={p.coverUrl} size="sm" />
-                <span className="list-main">
-                  <span className="list-title">{p.title}</span>
-                  <span className="list-artist">{p.artist}</span>
-                  <span className="pressing-line">{pressingLine(p)}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {shown.some((p) => p.discogsId) && <DiscogsCredit />}
 
       {scanning && (
         <BarcodeScanner

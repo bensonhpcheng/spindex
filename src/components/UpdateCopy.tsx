@@ -6,7 +6,8 @@ import type { CollectionRecord } from '../lib/records'
 import { enrichRecord } from '../lib/recordsStore'
 import type { Pressing } from '../lib/releaseLookup'
 import type { Member } from '../lib/types'
-import CopyPicker, { PressingPicker } from './CopyPicker'
+import CopyPicker from './CopyPicker'
+import PressingChooser, { PressingChoice } from './PressingChooser'
 import UpdatePreview from './UpdatePreview'
 
 /** ADR-072: one scanned record that is already on the shelf: fill in what its entry lacks. */
@@ -30,6 +31,8 @@ export default function UpdateCopy({
   const [found, setFound] = useState<Pressing[] | null>(null)
   const [replace, setReplace] = useState(false)
   const [state, setState] = useState<'idle' | 'saved'>('idle')
+  const [choosing, setChoosing] = useState(false)
+  const [unsure, setUnsure] = useState(false)
 
   const target = useMemo(
     () => findTarget(records, list, myMemberId(members, user?.uid, accountId) ?? undefined, copy),
@@ -79,13 +82,24 @@ export default function UpdateCopy({
         <CopyPicker copies={target.copies} members={members} onPick={setCopy} />
       )}
       {record && list.length > 1 && (
-        <PressingPicker
+        <PressingChoice list={list} pick={pick} unsure={unsure} onOpen={() => setChoosing(true)} />
+      )}
+      {choosing && record && (
+        <PressingChooser
           list={list}
-          pick={pick}
+          entry={record}
           onPick={(n) => {
             setPicked(n)
+            setUnsure(false)
             setState('idle')
+            setChoosing(false)
           }}
+          onUnsure={() => {
+            setPicked(null)
+            setUnsure(true)
+            setChoosing(false)
+          }}
+          onClose={() => setChoosing(false)}
         />
       )}
       {different && state === 'idle' && (
@@ -98,7 +112,7 @@ export default function UpdateCopy({
           </p>
         ) : plan ? (
           <>
-            <UpdatePreview plan={plan} replace={replace} onReplace={setReplace} />
+            <UpdatePreview record={record} plan={plan} replace={replace} onReplace={setReplace} />
             {plan.fills.length + plan.replaces.length > 0 && (
               <button type="button" className="btn" disabled={!useful} onClick={save}>
                 Update my record

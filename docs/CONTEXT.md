@@ -357,6 +357,14 @@ Architectural decision records and their rationale.
   - *Found:* the 1 MB reader was downloaded when the scanner opened. zxing-wasm remembers a failed load for as long as the page lives, so one dropped download broke scanning until the app was fully closed, even with signal back. Its helper file also changed name with every release, and the old one is a 404 once a new version is published.
   - *Now:* the helper is part of the main file and the reader is precached with the app (its name only changes when the library does). A failed start is tried twice, then offers **Try again**, which really starts over. Single bad frames are skipped. The camera is let go when reading can't start, and the reason is shown in small text.
   - *Not proven:* which of the two the owner's iPhone hit, or whether it was something else. The small text will say if it happens again.
+- **ADR-075 (Picking the right pressing) — amends ADR-054, ADR-057, ADR-072:** Owner request, 2027-01-02: several pressings share a barcode, and one line in a dropdown wasn't enough to tell them apart.
+  - *Chooser:* a full-screen page with big covers and only the facts that differ; shared facts are said once. Buttons narrow by country, year and color. "Look closer" shows every Discogs photo with zoom, release date, pressing plant, run-out codes and notes. Typing some of the run-out letters finds the match. Used by Scan a stack, Home's scan and the Add form.
+  - *Cost:* one Discogs question per pressing looked at, 1.2 s apart after the first four (their limit is 60 a minute), kept until the app closes. The one picked isn't asked for again.
+  - *"I can't tell":* saves only what all of them share. **Fixed with it:** a new record left unpicked used to be saved as the first pressing in the list.
+  - *The pile* is grouped by what it needs: pick, update, add, not found, already complete. "One by one" goes through all the unclear ones. Changes are a list, with the old and new cover side by side.
+  - *Your own copies:* two of one album are shown with cover, label, owner and notes.
+  - *Photos looked at here aren't kept offline* (`referrerPolicy="no-referrer"` marks them for the service worker), or they would push out the shelf's covers.
+  - *Untested:* real Discogs answers for photos and run-outs. The sandbox has no token; tests use their documented shape.
 
 ---
 

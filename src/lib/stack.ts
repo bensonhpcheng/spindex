@@ -11,6 +11,8 @@ export interface StackItem {
   include: boolean
   /** Someone said which of the pressings it is; until then `pick` is a guess. */
   picked?: boolean
+  /** "I can't tell": save only what all the pressings share. */
+  unsure?: boolean
   /** ADR-072: for one already on the shelf, everything the sources know about it. */
   known?: Pressing[]
   /** Which of several copies it is. */
